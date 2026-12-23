@@ -1,1 +1,1 @@
-{"manifest_version":3,"name":"Vanta Tab Bridge","version":"3.1.0","permissions":["tabs","alarms"],"host_permissions":["http://127.0.0.1:9999/*"],"background":{"service_worker":"worker.js"}}
+{"manifest_version":3,"name":"Vanta Tab Bridge","version":"3.2.0","permissions":["tabs","alarms","sessions"],"host_permissions":["http://127.0.0.1:9999/*"],"background":{"service_worker":"worker.js"}}

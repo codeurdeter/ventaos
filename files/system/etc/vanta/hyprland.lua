@@ -17,6 +17,7 @@ exec("SUPER + Return","vanta-foot")
 hl.bind("SUPER + F",hl.dsp.window.fullscreen({mode="maximized",action="toggle"}))
 hl.bind("SUPER + SHIFT + F",hl.dsp.window.fullscreen_state({internal=0,client=2,action="set"}))
 exec("SUPER + T","vanta-bar pane")
+exec("SUPER + Space","vanta-bar search")
 exec("SUPER + SHIFT + T","vanta-bar merge")
 for key,dir in pairs({Left="l",Right="r",Up="u",Down="d"}) do
     hl.bind("SUPER + "..key,hl.dsp.focus({direction=dir}))

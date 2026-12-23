@@ -1,0 +1,5 @@
+# Vanta standalone for Linux (developer preview)
+
+Prerequisites: existing Hyprland >=0.57, Quickshell, Python 3 and installed Google Chrome. No root required. Load the unpacked extension from `files/system/usr/share/vanta-tab-bridge-src` using Chrome's chrome://extensions developer mode, copy its extension ID, then run `./linux/start.sh EXTENSION_ID`. Close other instances of Vanta before launching. The sidebar reserves the left edge. Add the optional rule in `hyprland-vanta.lua` to your own Hyprland Lua config to request fake client fullscreen; it affects Chrome windows matching the rule. Reload Hyprland and reopen Chrome windows. No personal directories, OS packages, policies or power services are modified. Existing panels may need to be disabled manually to avoid duplicate bars. The source-check CI does not validate the live GUI.
+
+The developer preview uses the same local authenticated HTTP bridge as VantaOS. The public release should use Chrome Web Store and Native Messaging, avoiding developer mode and locally managed CRX policies.

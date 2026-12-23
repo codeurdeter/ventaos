@@ -7,6 +7,7 @@ import Quickshell.Wayland
 
 ShellRoot {
     id: root
+    property bool personal: Quickshell.env("VANTA_STANDALONE") !== "1"
     property bool expanded: true
     property bool editing: false
     property bool online: false
@@ -18,13 +19,17 @@ ShellRoot {
     property var status: ({})
     property string section: ""
     property string pendingPower: ""
-    property var pins: [
-        {name:"Gmail", icon:"✉", url:"https://mail.google.com/", matches:[["mail.google.com","/"]]},
-        {name:"WhatsApp", icon:"◉", url:"https://web.whatsapp.com/", matches:[["web.whatsapp.com","/"]]},
-        {name:"Instagram", icon:"◎", url:"https://www.instagram.com/direct/inbox/", matches:[["www.instagram.com","/direct"],["instagram.com","/direct"]]},
-        {name:"Discord", icon:"♧", url:"https://discord.com/channels/@me", matches:[["discord.com","/channels"]]}
-    ]
-    property var apps: [["Fichiers","pcmanfm"],["Bluetooth","blueman-manager"],["Terminal","vanta-foot"],["VS Code","code"],["Godot","vanta-app-godot4"],["Blender","vanta-app-blender"],["Kdenlive","vanta-app-kdenlive"],["OBS","vanta-app-obs"],["GIMP","vanta-app-gimp"],["Krita","vanta-app-krita"],["Audacity","vanta-app-audacity"],["Inkscape","vanta-app-inkscape"],["Waydroid","vanta-waydroid"],["Steam","vanta-app-steam"],["Lutris","vanta-app-lutris"]]
+    property var pins: []
+    property var workspaces: []
+    property int barWidth: 240
+    property int revision: -1
+    property bool settingsLoaded: false
+    property string query: ""
+    property var menuTab: null
+    property var menuPin: null
+    property string saveName: ""
+    property string focusedAddress: ""
+    property var apps: personal ? [["Fichiers","pcmanfm"],["Bluetooth","blueman-manager"],["Terminal","vanta-foot"],["VS Code","code"],["Godot","vanta-app-godot4"],["Blender","vanta-app-blender"],["Kdenlive","vanta-app-kdenlive"],["OBS","vanta-app-obs"],["GIMP","vanta-app-gimp"],["Krita","vanta-app-krita"],["Audacity","vanta-app-audacity"],["Inkscape","vanta-app-inkscape"],["Waydroid","vanta-waydroid"],["Steam","vanta-app-steam"],["Lutris","vanta-app-lutris"]] : []
     function run(args) { Quickshell.execDetached(["env", "-u", "VANTA_UI_TOKEN"].concat(args)) }
     function isChrome(w) { return /^(google-chrome|google-chrome-stable)$/i.test(w.class || "") && !w.floating }
     function windowAction(op, address) {
@@ -34,7 +39,7 @@ ShellRoot {
     }
     function focusChrome() {
         if (online && tabs.length) request("/ui/command", "POST", {op:"focus_browser"}, function(x) {})
-        else if (!windows.some(isChrome)) run(["vanta-chrome"])
+        else if (!windows.some(isChrome)) run([root.personal ? "vanta-chrome" : "google-chrome-stable"])
     }
     function request(path, method, data, done) {
         const x = new XMLHttpRequest()
@@ -47,12 +52,19 @@ ShellRoot {
     function refreshTabs() {
         if (polling) return
         polling = true
-        request("/ui/state", "GET", null, function(x) {
+        request("/ui/events?since=" + revision, "GET", null, function(x) {
             polling = false
             try {
                 if (x.status !== 200) throw Error("bridge")
                 const s = JSON.parse(x.responseText)
                 online = s.online
+                revision = s.revision
+                if (s.settings) {
+                    if (JSON.stringify(pins) !== JSON.stringify(s.settings.pins || [])) pins = s.settings.pins || []
+                    if (JSON.stringify(workspaces) !== JSON.stringify(s.settings.workspaces || [])) workspaces = s.settings.workspaces || []
+                    barWidth = s.settings.width || 240
+                    if (!settingsLoaded) { expanded = !s.settings.compact; settingsLoaded = true }
+                }
                 if (JSON.stringify(tabs) !== JSON.stringify(s.tabs)) tabs = s.tabs
                 const active = tabs.find(t => t.active)
                 if (active && !editing && !address.activeFocus) address.text = active.url || ""
@@ -65,7 +77,7 @@ ShellRoot {
         const payload = Object.assign({op:op}, data || {})
         request("/ui/command", "POST", payload, function(x) { if (x.status !== 200) online = false })
         // Chrome focuses the correct target window after the asynchronous command.
-        if (!online && !windows.some(isChrome)) run(["vanta-chrome"])
+        if (!online && !windows.some(isChrome)) run([root.personal ? "vanta-chrome" : "google-chrome-stable"])
     }
     function navigate(value) {
         let t = value.trim()
@@ -75,13 +87,19 @@ ShellRoot {
         }
         send("navigate_active", {url:t})
     }
-    function matches(tab, pin) {
-        const m = /^(?:https?):\/\/([^/:?#]+)([^?#]*)/i.exec(tab.url || "")
-        return !!m && pin.matches.some(pair => m[1].toLowerCase() === pair[0] && (m[2] || "/").startsWith(pair[1]))
+    function matches(tab, pin) { return tab.url === pin.url }
+    function pinIcon(p) { const t=pinTab(p); return favicon(t) }
+    function favicon(t) {
+        const u = t && t.favIconUrl || ""
+        // Only accept embedded raster icons; no external image requests by the shell.
+        return /^data:image\/(png|jpeg|webp|gif|x-icon|vnd.microsoft.icon);base64,/i.test(u) ? u : ""
+    }
+    function setting(op, data) {
+        request("/ui/command", "POST", Object.assign({op:op},data||{}), function(x) {})
     }
     function pinTab(pin) { return tabs.find(t => matches(t, pin)) }
     function focusAddress() { expanded = true; editing = true; address.forceActiveFocus(); address.selectAll() }
-    function toggle() { expanded = !expanded; editing = false; address.focus = false; if (!expanded) section = "" }
+    function toggle() { expanded = !expanded; editing = false; address.focus = false; if (!expanded) section = ""; setting("set_bar",{compact:!expanded}) }
     function night(k) { kelvin = k; run(k === 6500 ? ["hyprctl","hyprsunset","identity"] : ["hyprctl","hyprsunset","temperature",String(k)]) }
     function openSection(s) { expanded = true; section = section === s ? "" : s; pendingPower = "" }
     function record() {
@@ -93,7 +111,7 @@ ShellRoot {
         pendingPower = ""
         run(action === "hibernate" ? ["vanta-hibernate"] : ["systemctl",action])
     }
-    Process { id: bridge; command: ["vanta-browser-bridge"]; running: true }
+    Process { id: bridge; command: root.personal ? ["vanta-browser-bridge"] : ["python3", Quickshell.env("VANTA_BRIDGE_SCRIPT")]; running: true }
     Process {
         id: windowPoll
         command: ["hyprctl", "-j", "clients"]
@@ -105,13 +123,14 @@ ShellRoot {
         stdout: StdioCollector { onStreamFinished: { try { root.status = JSON.parse(text) } catch(e) {} } }
     }
     Process { id: recorder; command: ["vanta-record"] }
-    Timer { interval: 500; running: true; repeat: true; triggeredOnStart: true; onTriggered: root.refreshTabs() }
+    Timer { interval: 250; running: true; repeat: true; triggeredOnStart: true; onTriggered: root.refreshTabs() }
     Timer { interval: 800; running: true; repeat: true; triggeredOnStart: true; onTriggered: { if (!windowPoll.running) windowPoll.running = true } }
-    Timer { interval: 2000; running: true; repeat: true; triggeredOnStart: true; onTriggered: { if (!statusPoll.running) statusPoll.running = true } }
+    Timer { interval: 2000; running: true; repeat: true; triggeredOnStart: true; onTriggered: { if (root.personal && !statusPoll.running) statusPoll.running = true } }
     IpcHandler {
         target: "vanta"
         function toggle(): void { root.toggle() }
         function url(): void { root.focusAddress() }
+        function search(): void { root.expanded = true; root.section = "search"; root.editing = true; root.query = ""; searchField.forceActiveFocus() }
         function pane(): void { root.send("new_pane") }
         function merge(): void { root.send("merge_panes") }
         function night(): void { root.night(root.kelvin === 6500 ? 3000 : 6500) }
@@ -132,11 +151,27 @@ ShellRoot {
     PanelWindow {
         id: panel
         anchors { left: true; top: true; bottom: true }
-        implicitWidth: root.expanded ? 210 : 52
+        implicitWidth: root.expanded ? root.barWidth : 52
         exclusiveZone: implicitWidth
         color: "#0b0b0e"
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.keyboardFocus: root.editing ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
+        Menu {
+            id: tabMenu
+            MenuItem { text: "Épingler"; onTriggered: if(root.menuTab) root.setting("pin_tab",{id:root.menuTab.id}) }
+            MenuItem { text: "Séparer"; onTriggered: if(root.menuTab) root.send("split_tab",{id:root.menuTab.id}) }
+            MenuItem { text: "Dupliquer"; onTriggered: if(root.menuTab) root.send("duplicate_tab",{id:root.menuTab.id}) }
+            MenuItem { text: root.menuTab && root.menuTab.muted ? "Rétablir le son" : "Couper le son"; onTriggered: if(root.menuTab) root.send("mute_tab",{id:root.menuTab.id}) }
+            MenuItem { text: "Mettre en veille"; enabled: root.menuTab && !root.menuTab.paneActive && !root.menuTab.audible; onTriggered: root.send("discard_tab",{id:root.menuTab.id}) }
+            MenuItem { text: "Fermer"; onTriggered: if(root.menuTab) root.send("close_tab",{id:root.menuTab.id}) }
+        }
+        Menu {
+            id: pinMenu
+            MenuItem { text: "Renommer"; onTriggered: { if(root.menuPin) { renameField.text=root.menuPin.name; root.openSection("rename"); root.editing=true; renameField.forceActiveFocus() } } }
+            MenuItem { text: "Désépingler"; onTriggered: if(root.menuPin) root.setting("unpin",{pinId:root.menuPin.id}) }
+            MenuItem { text: "Déplacer vers le début"; onTriggered: if(root.menuPin) root.setting("reorder_pin",{pinId:root.menuPin.id,index:0}) }
+            MenuItem { text: "Ouvrir en mosaïque"; onTriggered: if(root.menuPin) {const t=root.pinTab(root.menuPin);if(t)root.send("split_tab",{id:t.id});else root.send("new_pane",{url:root.menuPin.url})} }
+        }
         ColumnLayout {
             anchors.fill: parent
             anchors.margins: 4
@@ -169,22 +204,19 @@ ShellRoot {
                 Keys.onEscapePressed: { root.editing = false; focus = false; root.focusChrome() }
             }
             Chip { visible: !root.expanded; Layout.fillWidth: true; text: "⌕"; onClicked: root.focusAddress() }
-            Repeater {
-                model: root.pins
-                delegate: Chip {
-                    required property var modelData
-                    Layout.fillWidth: true
-                    text: root.expanded ? modelData.icon + " " + modelData.name : modelData.icon
-                    tip: modelData.name
-                    selected: !!root.pinTab(modelData) && root.pinTab(modelData).active
-                    onClicked: root.send("focus_or_open_pinned", {url:modelData.url, matches:modelData.matches})
-                    TapHandler {
-                        acceptedButtons: Qt.RightButton
-                        onTapped: {
-                            const tab = root.pinTab(modelData)
-                            if (tab) root.send("split_tab", {id:tab.id})
-                            else root.send("new_pane", {url:modelData.url})
-                        }
+            GridLayout {
+                Layout.fillWidth: true
+                columns: root.expanded ? Math.max(1, Math.floor(root.barWidth / 46)) : 1
+                Repeater {
+                    model: root.pins
+                    delegate: Chip {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        text: (modelData.name || "?").slice(0,2)
+                        tip: modelData.name + "\n" + modelData.url
+                        selected: !!root.pinTab(modelData) && root.pinTab(modelData).active
+                        onClicked: root.send("open_pin",{url:modelData.url})
+                        TapHandler { acceptedButtons: Qt.RightButton; onTapped: { root.menuPin = modelData; pinMenu.popup() } }
                     }
                 }
             }
@@ -202,17 +234,16 @@ ShellRoot {
                         delegate: RowLayout {
                             required property var modelData
                             Layout.fillWidth: true; spacing: 2
+                            Image { source: root.favicon(modelData); visible: source.toString() !== ""; Layout.preferredWidth: 16; Layout.preferredHeight: 16; fillMode: Image.PreserveAspectFit }
                             Chip {
                                 Layout.fillWidth: true; Layout.minimumWidth: 0
-                                text: (modelData.paneActive ? "▪ " : "") + (root.expanded ? (modelData.title || "Nouvel onglet") : (modelData.title || "?").slice(0,2))
+                                text: (modelData.paneActive ? "▪ " : "") + (root.expanded ? (modelData.title || "Nouvel onglet") : (modelData.title || "?").slice(0,2)) + (modelData.muted ? " ♩" : modelData.audible ? " ♪" : "")
                                 tip: modelData.title || modelData.url || ""; selected: !!modelData.active
                                 opacity: modelData.discarded ? 0.55 : 1
                                 onClicked: root.send("activate_tab", {id:modelData.id})
                                 TapHandler { acceptedButtons: Qt.MiddleButton; onTapped: root.send("close_tab", {id:modelData.id}) }
-                                TapHandler { acceptedButtons: Qt.RightButton; onTapped: root.send("split_tab", {id:modelData.id}) }
+                                TapHandler { acceptedButtons: Qt.RightButton; onTapped: { root.menuTab = modelData; tabMenu.popup() } }
                             }
-                            Chip { visible: root.expanded; Layout.preferredWidth: 26; text: "▥"; tip: "Afficher cet onglet dans un panneau séparé"; onClicked: root.send("split_tab", {id:modelData.id}) }
-                            Chip { visible: root.expanded; Layout.preferredWidth: 26; text: "×"; onClicked: root.send("close_tab", {id:modelData.id}) }
                         }
                     }
                     Rectangle { Layout.fillWidth: true; height: 1; color: "#27272f" }
@@ -235,6 +266,15 @@ ShellRoot {
                 ColumnLayout {
                     id: sectionContent
                     width: sectionScroll.availableWidth; spacing: 3
+                    TextField { id: searchField; visible: root.section === "search"; Layout.fillWidth: true; placeholderText: "Onglet, application, URL…"; text: root.query; onActiveFocusChanged: if(activeFocus) root.editing = true; onTextEdited: root.query = text; onAccepted: { root.navigate(text); root.section = "" } }
+                    Repeater { model: root.section === "search" ? root.tabs.filter(t => ((t.title || "")+" "+(t.url||"")).toLowerCase().includes(root.query.toLowerCase())) : []; delegate: Chip { required property var modelData; Layout.fillWidth: true; text: modelData.title || modelData.url; onClicked: {root.send("activate_tab",{id:modelData.id});root.section=""} } }
+                    Repeater { model: root.section === "search" ? root.apps.filter(a => a[0].toLowerCase().includes(root.query.toLowerCase())) : []; delegate: Chip { required property var modelData; Layout.fillWidth: true; text: modelData[0]; onClicked: {root.run([modelData[1]]);root.section=""} } }
+                    TextField { id: renameField; visible: root.section === "rename"; Layout.fillWidth: true; placeholderText: "Nom de l’épingle"; onAccepted: { if(root.menuPin)root.setting("rename_pin",{pinId:root.menuPin.id,name:text});root.section="";root.editing=false;focus=false } }
+                    TextField { id: workspaceName; visible: root.section === "workspaces"; Layout.fillWidth: true; placeholderText: "Nom du groupe de pages"; onActiveFocusChanged: if(activeFocus) root.editing = true }
+                    Chip { visible: root.section === "workspaces"; Layout.fillWidth: true; text: "Enregistrer les pages"; onClicked: {root.setting("save_workspace",{name:workspaceName.text});workspaceName.clear();root.editing=false} }
+                    Repeater { model: root.section === "workspaces" ? root.workspaces : []; delegate: RowLayout { required property var modelData; Layout.fillWidth: true; Chip { Layout.fillWidth: true; text: modelData.name; onClicked: root.send("restore_workspace",{name:modelData.name}) } Chip { text: "×"; onClicked: root.setting("delete_workspace",{name:modelData.name}) } } }
+                    Slider { visible: root.section === "settings"; Layout.fillWidth: true; from: 180; to: 420; value: root.barWidth; onMoved: root.setting("set_bar",{width:Math.round(value)}) }
+                    Chip { visible: root.section === "settings"; Layout.fillWidth: true; text: "Restaurer le dernier onglet"; onClicked: root.send("undo_close") }
                     Repeater { model: root.section === "apps" ? root.apps : []; delegate: Chip { required property var modelData; Layout.fillWidth: true; text: modelData[0]; onClicked: root.run([modelData[1]]) } }
                     Repeater { model: root.section === "temperature" ? [6500,4000,3000,2400] : []; delegate: Chip { required property int modelData; Layout.fillWidth: true; text: modelData + " K"; selected: root.kelvin === modelData; onClicked: root.night(modelData) } }
                     Slider { visible: root.section === "temperature"; Layout.fillWidth: true; from: 2000; to: 6500; stepSize: 100; value: root.kelvin; onMoved: root.night(Math.round(value)) }
@@ -252,15 +292,22 @@ ShellRoot {
                     Repeater { model: root.section === "shutdown" ? [["Hiberner","hibernate"],["Redémarrer","reboot"],["Éteindre","poweroff"]] : []; delegate: Chip { required property var modelData; Layout.fillWidth: true; text: root.pendingPower === modelData[1] ? "Confirmer ?" : modelData[0]; onClicked: root.power(modelData[1]) } }
                 }
             }
-            Chip { Layout.fillWidth: true; text: root.expanded ? "▦ Applications" : "▦"; onClicked: root.openSection("apps") }
-            Chip { Layout.fillWidth: true; text: root.expanded ? "☾ Écran jaune" : "☾"; selected: root.kelvin !== 6500; onClicked: root.night(root.kelvin === 6500 ? 3000 : 6500) }
-            Chip { Layout.fillWidth: true; text: root.expanded ? "◐ Température" : "◐"; onClicked: root.openSection("temperature") }
-            Chip { Layout.fillWidth: true; text: ({"power-saver":"SIL","balanced":"NOR","performance":"PRF"})[root.status.profile] || "Énergie ?"; onClicked: root.openSection("power") }
-            Chip { Layout.fillWidth: true; text: recorder.running ? "● REC" : root.expanded ? "◉ Capture" : "◉"; selected: recorder.running; onClicked: root.openSection("capture") }
-            Chip { Layout.fillWidth: true; text: root.expanded ? "⌁ Réseau" : "⌁"; onClicked: root.openSection("network") }
-            Chip { Layout.fillWidth: true; text: root.expanded ? "♪ Audio" : "♪"; onClicked: root.openSection("audio") }
-            Chip { Layout.fillWidth: true; text: "⏻ " + (root.status.battery || "?"); tip: root.status.batteryStatus || "Batterie"; onClicked: root.openSection("shutdown") }
-            Text { Layout.alignment: Qt.AlignHCenter; text: root.status.clock || "--:--"; color: "#f4f4f6"; font.pixelSize: 13 }
+            RowLayout {
+                Layout.fillWidth: true
+                visible: root.expanded
+                Chip { Layout.fillWidth: true; text: "⌕"; tip: "Rechercher"; onClicked: {root.openSection("search");root.editing = true;searchField.forceActiveFocus()} }
+                Chip { Layout.fillWidth: true; text: "▤"; tip: "Groupes de pages"; onClicked: root.openSection("workspaces") }
+                Chip { Layout.fillWidth: true; text: "⚙"; tip: "Réglages"; onClicked: root.openSection("settings") }
+            }
+            Chip { visible: root.personal; Layout.fillWidth: true; text: root.expanded ? "▦ Applications" : "▦"; onClicked: root.openSection("apps") }
+            Chip { visible: root.personal; Layout.fillWidth: true; text: root.expanded ? "☾ Écran jaune" : "☾"; selected: root.kelvin !== 6500; onClicked: root.night(root.kelvin === 6500 ? 3000 : 6500) }
+            Chip { visible: root.personal; Layout.fillWidth: true; text: root.expanded ? "◐ Température" : "◐"; onClicked: root.openSection("temperature") }
+            Chip { visible: root.personal; Layout.fillWidth: true; text: ({"power-saver":"SIL","balanced":"NOR","performance":"PRF"})[root.status.profile] || "Énergie ?"; onClicked: root.openSection("power") }
+            Chip { visible: root.personal; Layout.fillWidth: true; text: recorder.running ? "● REC" : root.expanded ? "◉ Capture" : "◉"; selected: recorder.running; onClicked: root.openSection("capture") }
+            Chip { visible: root.personal; Layout.fillWidth: true; text: root.expanded ? "⌁ Réseau" : "⌁"; onClicked: root.openSection("network") }
+            Chip { visible: root.personal; Layout.fillWidth: true; text: root.expanded ? "♪ Audio" : "♪"; onClicked: root.openSection("audio") }
+            Chip { visible: root.personal; Layout.fillWidth: true; text: "⏻ " + (root.status.battery || "?"); tip: root.status.batteryStatus || "Batterie"; onClicked: root.openSection("shutdown") }
+            Text { visible: root.personal; Layout.alignment: Qt.AlignHCenter; text: root.status.clock || "--:--"; color: "#f4f4f6"; font.pixelSize: 13 }
         }
     }
 }

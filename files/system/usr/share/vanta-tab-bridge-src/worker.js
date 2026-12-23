@@ -13,9 +13,9 @@ async function send(path, data) {
 }
 async function state() {
   const wins=await browserWindows();
-  return wins.flatMap(w=>(w.tabs||[]).map(({id,title,url,favIconUrl,active,audible,discarded,index})=>({
+  return wins.flatMap(w=>(w.tabs||[]).map(({id,title,url,favIconUrl,active,audible,discarded,index,pinned,mutedInfo})=>({
     id,title,url,favIconUrl,active:active&&w.id===lastWindowId,paneActive:active,
-    windowId:w.id,audible,discarded,index
+    windowId:w.id,audible,discarded,index,pinned,muted:!!mutedInfo?.muted
   })));
 }
 async function focus(id) {
@@ -33,9 +33,28 @@ async function execute(c) {
     const created=await chrome.windows.create({url:c.url||'chrome://newtab/',type:'normal',focused:true});
     lastWindowId=created.id; return;
   }
+  if(c.op==='undo_close') { await chrome.sessions.restore(); return; }
+  if(c.op==='restore_workspace') {
+    // Restore pages in new windows, never close existing tabs; exact geometry belongs to the compositor.
+    for(const urls of c.panes||[]) {
+      const safe=urls.filter(u=>typeof u==='string' && /^https?:\/\//i.test(u));
+      if(safe.length) {const pane=await chrome.windows.create({url:safe,type:'normal',focused:true}); lastWindowId=pane.id;}
+    }
+    return;
+  }
+  if(c.op==='open_pin') {
+    const t=tabs.find(t=>t.url===c.url);
+    if(t) await activate(t);
+    else if(w) {await chrome.tabs.create({windowId:w.id,url:c.url});await focus(w.id);}
+    else {const pane=await chrome.windows.create({url:c.url,type:'normal',focused:true});lastWindowId=pane.id;}
+    return;
+  }
   if(!w) return;
   switch(c.op) {
     case 'focus_browser': await focus(w.id); break;
+    case 'duplicate_tab': if(selected) {const t=await chrome.tabs.duplicate(selected.id);await activate(t);} break;
+    case 'mute_tab': if(selected) await chrome.tabs.update(selected.id,{muted:!selected.mutedInfo?.muted}); break;
+    case 'discard_tab': if(selected && !selected.active && !selected.audible) await chrome.tabs.discard(selected.id); break;
     case 'activate_tab': if(selected) await activate(selected); break;
     case 'close_tab':
       if(selected && tabs.length>1) await chrome.tabs.remove(selected.id);
