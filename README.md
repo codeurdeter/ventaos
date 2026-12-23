@@ -1,12 +1,40 @@
-# VantaOS — configuration for Wayblue
+# VantaOS
 
-VantaOS is now a collection of configuration files, a Quickshell desktop bar and installation scripts. It does **not** build or publish a custom OS image. The previous BlueBuild/ISO project is preserved on [archive/image-build](https://github.com/codeurdeter/ventaos/tree/archive/image-build).
+Configuration personnelle de Wayblue Hyprland : un bureau minimaliste orienté navigateur, développement, création et jeux. Fedora et Wayblue assurent la maintenance du système ; VantaOS fournit les configurations et scripts locaux.
+
+**Pas d'image système personnalisée, pas de serveur de compilation, pas de secrets GitHub.**
 
 ## Installation
 
-Install the upstream [Wayblue Hyprland edition](https://github.com/wayblueorg/wayblue) using its official instructions. Wayblue is a community Universal Blue derivative, not an official Universal Blue edition. The scripts target an existing **rpm-ostree-compatible Fedora Atomic Wayblue system** with Hyprland >= 0.57 (Lua configuration API). Do not run these scripts on Windows, a generic Ubuntu system or a bootc-only system without rpm-ostree package layering.
+### 1. Installer Wayblue Hyprland
 
-In a terminal as your normal desktop user:
+Wayblue est un projet communautaire de l'écosystème Fedora Atomic / Universal Blue. Ses images sont considérées comme bêta par le projet.
+
+- [Télécharger Fedora Sway Atomic (ISO officielle)](https://fedoraproject.org/fr/atomic-desktops/sway/download/)
+- [Instructions Wayblue](https://github.com/wayblueorg/wayblue#installation)
+- [Image Hyprland](https://github.com/wayblueorg/wayblue/pkgs/container/hyprland)
+
+Wayblue documente une installation par rebase plutôt que par une ISO dédiée. Installer Fedora Sway Atomic sur la machine, sauvegarder les données, puis suivre les instructions amont. Pour le Dell Latitude 5400 équipé de graphiques Intel, utiliser l'image Hyprland standard, sans variante NVIDIA.
+
+Premier rebase (phase d'amorçage de la confiance ; l'image n'est pas vérifiée par la politique de signature locale à cette étape) :
+
+```bash
+sudo rpm-ostree rebase ostree-unverified-registry:ghcr.io/wayblueorg/hyprland:latest
+sudo reboot
+```
+
+Après le premier redémarrage, activer le canal signé :
+
+```bash
+sudo rpm-ostree rebase ostree-image-signed:docker://ghcr.io/wayblueorg/hyprland:latest
+sudo reboot
+```
+
+Les deux redémarrages sont nécessaires selon Wayblue. Vérifier ensuite `rpm-ostree status`. Pour un autre matériel, consulter les variantes et instructions officielles avant le rebase.
+
+### 2. Appliquer VantaOS
+
+Prérequis : Wayblue Hyprland avec rpm-ostree et Hyprland >= 0.57 (API Lua), compte utilisateur avec sudo. Exécuter depuis la session de l'utilisateur, pas en root.
 
 ```bash
 git clone https://github.com/codeurdeter/ventaos.git
@@ -14,40 +42,165 @@ cd ventaos
 ./install.sh
 ```
 
-If native packages are missing, the script adds Chrome and VS Code's vendor repositories and layers the missing RPMs in one rpm-ostree transaction. **Reboot and run the same command again** to apply the configuration. The installer fails if a required package is unavailable; do not install unofficial repositories at random to make it pass. Chrome and VS Code are installed from their official repositories locally, not redistributed in an image. Upstream package availability and the Chrome RPM's /opt integration still need testing on the target machine.
+Si des RPM manquent, le script ajoute les dépôts officiels de Chrome et VS Code et prépare une nouvelle génération locale via rpm-ostree. Redémarrer puis relancer `./install.sh`. Après application des configurations, fermer la session et se reconnecter à Hyprland.
 
-The second phase installs scripts into persistent /usr/local/bin, data into /usr/local/share, shared settings into /etc/vanta, a locally generated Chrome signing key into /var/lib/vantaos/chrome.key (root-only) and user configs into ~/.config. It enables Tailscale without signing in and installs the chosen Flatpaks. Log out and back into the existing Hyprland session after installation. No new login manager, boot configuration, kernel, OS registry or rebase is imposed. No signing secrets on GitHub are needed.
+Options : `--packages-only` (dépendances natives) et `--config-only` (configuration sans nouvelle transaction RPM).
 
-Options: `./install.sh --packages-only` to prepare packages only; `./install.sh --config-only` to reapply config without layering. Run as the intended desktop user with sudo access.
+## Logiciels
 
-## What is included
+### Fournis par Wayblue
 
-- VantaBar (Quickshell/QML), Chrome bridge, browser navigation and tabs, app shortcuts, brightness, night mode, audio, battery, capture and recording.
-- Chrome native, VS Code native, Git, Podman rootless and Compose, Waydroid, Gamescope, Tailscale and rclone.
-- User Flatpaks: Godot, Blender, Kdenlive, OBS, GIMP, Krita, Audacity, Inkscape, Steam and Lutris.
-- The intended visible home directories are downloads, media, projects and drive. Automatic XDG user-directory creation is disabled for this user; existing files and folders are never deleted.
-- Projects stay local; no project sync. Configure Drive as follows:
+Inventaire indicatif issu des recettes amont, et non d'une inspection de la machine installée. Les paquets hérités de Fedora et les recettes peuvent évoluer.
+
+| Catégorie | Applications et composants |
+| --- | --- |
+| Bureau | Hyprland, Waybar, SDDM |
+| Terminal | Kitty |
+| Fichiers et archives | Thunar, Xarchiver, p7zip |
+| Images | imv |
+| Lanceurs | Rofi (Wayland), Wofi |
+| Notifications | Dunst |
+| Session | Hyprlock, Hypridle, Hyprpaper |
+| Audio | PipeWire, WirePlumber, Pavucontrol |
+| Bluetooth | Blueman, BlueZ |
+| Réseau | NetworkManager, OpenVPN, OpenConnect |
+| Capture | Grim, Slurp |
+| Écran | Wlsunset, Kanshi, Brightnessctl |
+| Disques | GNOME Disks |
+| Conteneurs | Distrobox |
+| Éditeur | Vim |
+| Énergie | TuneD, tuned-ppd |
+
+Sources : [recette Hyprland](https://github.com/wayblueorg/wayblue/blob/live/recipes/recipe-hyprland.yml), [modules communs](https://github.com/wayblueorg/wayblue/blob/live/recipes/common/common-modules.yml), [modules Hyprland](https://github.com/wayblueorg/wayblue/blob/live/recipes/common/hyprland-modules.yml).
+
+### Ajouts VantaOS
+
+| Usage | Logiciels |
+| --- | --- |
+| Interface | VantaBar (Quickshell/QML), pont Chrome, raccourcis et contrôles système |
+| Navigation | Google Chrome natif |
+| Développement | VS Code natif, Git, Godot, Node.js, Python |
+| Conteneurs | Podman rootless, podman-compose, Buildah, Skopeo |
+| Jeux | Steam, Lutris, Gamescope, MangoHud, GameMode, Waydroid |
+| Création | Blender, Kdenlive, OBS, GIMP, Krita, Audacity, Inkscape |
+| Utilitaires | rclone, Tailscale, Foot, PCManFM, tmux, wf-recorder |
+
+Godot, Steam, Lutris et les applications de création sont installés en Flatpak utilisateur. Les listes de référence sont [packages/native.txt](packages/native.txt) et [packages/flatpaks.txt](packages/flatpaks.txt).
+
+Le script ne réinstalle pas les RPM déjà présents. Il n'ajoute ni Firefox, ni LibreOffice, ni Thunderbird, ni Chromium. Il ne supprime pas de force les applications héritées de Wayblue : les retirer par override pourrait compliquer les mises à jour. Foot et PCManFM sont encore utilisés par la configuration actuelle ; une simplification possible serait de réutiliser Kitty et Thunar, déjà fournis par Wayblue. Ce remplacement n'est pas encore implémenté.
+
+## Gestion de l'énergie
+
+Wayblue fournit TuneD avec tuned-ppd, compatible avec l'API des profils d'énergie utilisée par les bureaux Linux. Fedora a adopté cette approche à partir de Fedora 41.
+
+| Critère | TuneD | TLP |
+| --- | --- | --- |
+| Intégration dans Wayblue | Native | Remplacement à configurer |
+| Profils | Économie, équilibré, performance ; personnalisables | Profils configurables |
+| Réglages CPU, PCIe, périphériques | Oui, selon le profil | Contrôle détaillé orienté portables |
+| Seuils de recharge | Dépend du matériel et des réglages disponibles | Prise en charge sur matériels compatibles |
+| Maintenance | Suit Fedora/Wayblue | Configuration spécifique à maintenir |
+| Autonomie réelle sur Latitude 5400 | À mesurer | À mesurer |
+
+**Choix VantaOS : conserver TuneD.** VantaBar utilise le gestionnaire présent via `powerprofilesctl` ou, en secours, `tlpctl` si TLP est déjà installé. Il ne lance pas un second gestionnaire concurrent.
+
+| Bouton VantaBar | Profil demandé | Usage |
+| --- | --- | --- |
+| Silencieux | `power-saver` | Batterie, réduction de la consommation et de la chauffe |
+| Normal | `balanced` | Navigation et travail courant |
+| Performance | `performance` | Compilation, jeux, montage |
+
+Ces boutons sélectionnent les profils existants ; les réglages TuneD spécifiques au Dell ne sont pas encore implémentés. Le profil performance dépend du matériel. Il n'est pas démontré que TuneD consomme moins que TLP sur ce portable. Évaluer à charge, luminosité et conditions comparables avant d'affiner les profils. Fedora 44 signale un conflit de paquets entre TLP et le système TuneD/tuned-ppd ; ne pas les superposer.
 
 ```bash
-rclone config # create remote google of type Google Drive
+powerprofilesctl list
+powerprofilesctl get
+tuned-adm active
+```
+
+Documentation : [Fedora — TuneD](https://fedoraproject.org/wiki/Changes/TunedAsTheDefaultPowerProfileManagementDaemon), [Fedora 44 — conflits de gestionnaires](https://fedoramagazine.org/whats-new-fedora-workstation-44/), [TLP — documentation](https://linrunner.de/tlp/).
+
+## Dossiers personnels et Google Drive
+
+```text
+~/
+├── downloads/
+├── media/
+│   ├── images/
+│   ├── music/
+│   ├── screenshots/
+│   └── videos/
+├── projects/
+└── drive/
+```
+
+Les répertoires XDG visibles classiques ne sont pas recréés automatiquement. Les fichiers existants ne sont jamais supprimés. `projects` reste entièrement local, sans synchronisation.
+
+Configurer Google Drive :
+
+```bash
+rclone config
+# Créer un remote nommé google, de type Google Drive.
 systemctl --user start rclone-drive.service
 findmnt --mountpoint "$HOME/drive"
 ```
 
-Do not write to drive if it is not mounted. The user Flatpak timer updates the selected user apps. Waydroid must be initialized separately using vanta-waydroid; binder/SELinux support depends on the upstream kernel. SSH, hibernation, firewall and display manager are not changed automatically. Power profile controls use the upstream daemon (powerprofilesctl or TLP if already present); the old Dell-specific TLP configuration is retained as reference but is not installed as an active system override. Hibernation is only available if the existing system supports it and its swap/resume configuration is correct.
+Ne pas écrire dans drive si le montage n'est pas actif. Les identifiants rclone restent locaux.
 
-## Minimalism without breaking the base
+## Utilisation
 
-No Firefox, LibreOffice, Thunderbird or additional Chromium is installed by VantaOS. Existing apps supplied by Wayblue are not forcibly removed: removing base RPMs requires rpm-ostree overrides and can complicate upgrades. Remove unwanted existing user/system Flatpaks through your usual app manager if desired. All media creation apps above are intentional.
+VantaBar gère les onglets Chrome, les raccourcis d'applications, la luminosité, la température de couleur, l'audio, les profils d'énergie et les captures.
 
-## Updates and recovery
+| Raccourci | Action |
+| --- | --- |
+| Super + B | Déployer/réduire VantaBar |
+| Super + L | Adresse/recherche |
+| Super + N | Éclairage nocturne |
+| Super + Entrée | Terminal |
+| Super + F | Plein écran |
+| Impr. écran | Capture de zone |
 
-Keep using the official upstream update mechanism. VantaOS does not alter it or publish its own OS updates. Native layered RPMs are resolved during upstream updates; incompatible layers can still block an upgrade. To update the Vanta configuration itself, inspect changes, run git pull and re-run ./install.sh. The upstream OS remains responsible for its kernel, graphics stack and security patches.
+Waydroid nécessite une initialisation séparée via `vanta-waydroid` et un noyau compatible. Tailscale est activé mais nécessite une connexion. SSH, hibernation, pare-feu et gestionnaire de connexion restent sous le contrôle du système amont.
 
-Original user files overwritten by the installer are backed up under ~/.local/state/vantaos/original, and original system files replaced by Vanta are backed up under /var/lib/vantaos/original. To restore the old Hyprland configuration, log out to a TTY, restore the original ~/.config/hypr/hyprland.lua if backed up (or move the Vanta Lua file aside to use the original config), then log back in. Restore user-dirs files if desired and unmask xdg-user-dirs-update.service. To stop the Vanta services: systemctl --user disable --now rclone-drive.service vanta-flatpak-update.timer. No automatic deletion of user files or removal of packages is performed. rpm-ostree rollback only rolls back the OS deployment, not these persistent configs.
+## Mises à jour et restauration
 
-The Chrome extension signing key is generated once on each machine; back it up securely if you want to preserve the same extension ID across reinstalls. Never publish it. The bridge's local CRX installation policy and hidden browser chrome must be tested on a real Wayland session.
+Wayblue fournit les mises à jour du système, du noyau et de la pile graphique. Le timer utilisateur Vanta actualise les Flatpaks. Les couches RPM locales peuvent nécessiter une adaptation en cas de changement de version Fedora.
 
-## Validation
+Pour mettre à jour VantaOS :
 
-GitHub Actions runs source checks only: Bash syntax, JS syntax, CRX/HTTP bridge test and XML. No image, ISO, registry or signing pipeline. Live package installation, Wayland session startup and hardware-specific functionality have not yet been validated. Some original system configuration files are retained as reference, not automatically applied.
+```bash
+cd ventaos
+git pull
+./install.sh
+```
+
+| Emplacement | Rôle |
+| --- | --- |
+| `~/.local/state/vantaos/original` | Sauvegarde des configurations utilisateur remplacées |
+| `/var/lib/vantaos/original` | Sauvegarde des fichiers système remplacés |
+| `/usr/local/bin`, `/usr/local/share` | Scripts et ressources persistants |
+| `/etc/vanta` | Configuration commune |
+| `/var/lib/vantaos/chrome.key` | Clé privée Chrome locale, réservée à root |
+
+En cas de problème de session, passer sur une TTY, restaurer le fichier Hyprland d'origine depuis la sauvegarde ou déplacer le fichier Lua Vanta pour revenir à la configuration précédente, si disponible. Restaurer les fichiers user-dirs si nécessaire et démasquer `xdg-user-dirs-update.service`. Arrêter les services Vanta avec :
+
+```bash
+systemctl --user disable --now rclone-drive.service vanta-flatpak-update.timer
+```
+
+Un rollback rpm-ostree ne restaure pas automatiquement les fichiers persistants. Conserver la clé Chrome locale pour préserver l'identité de l'extension ; ne jamais la publier.
+
+## Structure et validation
+
+```text
+install.sh       Installation locale
+packages/        Listes RPM et Flatpak
+files/system/    Configurations, VantaBar et pont Chrome
+tools/           Installation système/utilisateur et tests
+tests/           Tests du pont Chrome
+.github/         Vérifications du code source
+```
+
+GitHub Actions vérifie uniquement la syntaxe Bash/JS, les XML et le pont Chrome. L'installation réelle des RPM, l'intégration de Chrome dans /opt, le démarrage Hyprland/Quickshell, la politique CRX et les fonctionnalités matérielles restent à valider sur la machine cible. Certains anciens fichiers système sont conservés comme références, sans application automatique.
+
+L'ancienne version avec construction d'image est conservée sur [archive/image-build](https://github.com/codeurdeter/ventaos/tree/archive/image-build).
