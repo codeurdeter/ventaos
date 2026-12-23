@@ -219,7 +219,7 @@ ShellRoot {
                     Repeater { model: root.section === "apps" ? root.apps : []; delegate: Chip { required property var modelData; Layout.fillWidth: true; text: modelData[0]; onClicked: root.run([modelData[1]]) } }
                     Repeater { model: root.section === "temperature" ? [6500,4000,3000,2400] : []; delegate: Chip { required property int modelData; Layout.fillWidth: true; text: modelData + " K"; selected: root.kelvin === modelData; onClicked: root.night(modelData) } }
                     Slider { visible: root.section === "temperature"; Layout.fillWidth: true; from: 2000; to: 6500; stepSize: 100; value: root.kelvin; onMoved: root.night(Math.round(value)) }
-                    Repeater { model: root.section === "power" ? [["Silencieux","power-saver"],["Normal","balanced"],["Performance","performance"]] : []; delegate: Chip { required property var modelData; Layout.fillWidth: true; text: modelData[0]; selected: root.status.profile === modelData[1]; onClicked: root.run(["tlpctl","set",modelData[1]]) } }
+                    Repeater { model: root.section === "power" ? [["Silencieux","power-saver"],["Normal","balanced"],["Performance","performance"]] : []; delegate: Chip { required property var modelData; Layout.fillWidth: true; text: modelData[0]; selected: root.status.profile === modelData[1]; onClicked: root.run(["vanta-power","set",modelData[1]]) } }
                     Text { visible: root.section === "power"; Layout.fillWidth: true; color: "#a1a1aa"; wrapMode: Text.Wrap; text: "Temp: " + (root.status.temp || "?") + " m°C\nVentilateur: " + (root.status.fan || "?") + " RPM\nCPU: " + (root.status.freq || "?") + " kHz\nBatterie: " + (root.status.watts || "?") + " µW"; font.pixelSize: 11 }
                     Repeater { model: root.section === "capture" ? [["Écran complet","full"],["Zone","area"]] : []; delegate: Chip { required property var modelData; Layout.fillWidth: true; text: modelData[0]; onClicked: root.run(["vanta-shot",modelData[1]]) } }
                     Chip { visible: root.section === "capture"; Layout.fillWidth: true; text: recorder.running ? "Arrêter REC" : "Démarrer REC"; onClicked: root.record() }
@@ -236,7 +236,7 @@ ShellRoot {
             Chip { Layout.fillWidth: true; text: root.expanded ? "▦ Applications" : "▦"; onClicked: root.openSection("apps") }
             Chip { Layout.fillWidth: true; text: root.expanded ? "☾ Écran jaune" : "☾"; selected: root.kelvin !== 6500; onClicked: root.night(root.kelvin === 6500 ? 3000 : 6500) }
             Chip { Layout.fillWidth: true; text: root.expanded ? "◐ Température" : "◐"; onClicked: root.openSection("temperature") }
-            Chip { Layout.fillWidth: true; text: ({"power-saver":"SIL","balanced":"NOR","performance":"PRF"})[root.status.profile] || "TLP ?"; onClicked: root.openSection("power") }
+            Chip { Layout.fillWidth: true; text: ({"power-saver":"SIL","balanced":"NOR","performance":"PRF"})[root.status.profile] || "Énergie ?"; onClicked: root.openSection("power") }
             Chip { Layout.fillWidth: true; text: recorder.running ? "● REC" : root.expanded ? "◉ Capture" : "◉"; selected: recorder.running; onClicked: root.openSection("capture") }
             Chip { Layout.fillWidth: true; text: root.expanded ? "⌁ Réseau" : "⌁"; onClicked: root.openSection("network") }
             Chip { Layout.fillWidth: true; text: root.expanded ? "♪ Audio" : "♪"; onClicked: root.openSection("audio") }

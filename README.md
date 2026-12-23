@@ -1,99 +1,53 @@
-# VantaOS — Wayblue edition
+# VantaOS — configuration for Wayblue
 
-Une image Fedora Atomic personnalisée, dérivée de `ghcr.io/wayblueorg/hyprland:latest` (Intel/AMD x86_64), construite par BlueBuild. Ce dépôt n'est pas un fork de Wayblue et ne compile ni noyau ni Hyprland. Pas de Nix ni Docker Engine ajoutés. Podman rootless est installé dans l'image.
+VantaOS is now a collection of configuration files, a Quickshell desktop bar and installation scripts. It does **not** build or publish a custom OS image. The previous BlueBuild/ISO project is preserved on [archive/image-build](https://github.com/codeurdeter/ventaos/tree/archive/image-build).
 
-## 1. Configurer la publication GitHub (une seule fois)
+## Installation
 
-Les sources sont publiées sur [codeurdeter/ventaos](https://github.com/codeurdeter/ventaos), branche `main`. L'image OCI prévue est `ghcr.io/codeurdeter/vantaos:latest`. Avant la première construction publiable, il faut créer deux clés de signature et configurer leurs secrets. Ne jamais mettre une clé privée dans le dépôt. Choisis une licence pour ton code original avant distribution ; les logiciels tiers gardent leurs propres licences. Vérifie également les conditions de redistribution de Chrome/VS Code, qui ne sont pas entièrement libres, avant de distribuer une image publique qui les contient.
+Install the upstream [Wayblue Hyprland edition](https://github.com/wayblueorg/wayblue) using its official instructions. Wayblue is a community Universal Blue derivative, not an official Universal Blue edition. The scripts target an existing **rpm-ostree-compatible Fedora Atomic Wayblue system** with Hyprland >= 0.57 (Lua configuration API). Do not run these scripts on Windows, a generic Ubuntu system or a bootc-only system without rpm-ostree package layering.
 
-### Configuration automatique (recommandée)
-
-Avec GitHub CLI (`gh`), cosign, OpenSSL et Bash installés, exécuter `bash tools/setup-signing.sh` depuis ce dépôt. Le script crée les clés hors du dépôt, ajoute les secrets via GitHub CLI et publie uniquement `cosign.pub`. Il refuse de remplacer les secrets existants et conserve les clés locales dans `~/.config/vantaos-signing` (à sauvegarder dans un coffre sûr). La publication de la clé publique déclenche la construction. En cas de configuration partielle, restaurer les clés originales avant de relancer. Sous Windows, utiliser Git Bash.
-
-### Configuration manuelle (alternative)
-
-Pré-requis sur la machine de configuration : Git, GitHub CLI (`gh`), cosign et OpenSSL. Sous Windows, Git Bash avec ces outils convient.
+In a terminal as your normal desktop user:
 
 ```bash
-gh auth login
 git clone https://github.com/codeurdeter/ventaos.git
 cd ventaos
-# Suivre BlueBuild : laisser le mot de passe vide lorsque cosign le demande.
-cosign generate-key-pair
-gh secret set SIGNING_SECRET --repo codeurdeter/ventaos < cosign.key
-# Clé distincte et stable pour le pont Chrome (CRX3).
-openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out chrome.key
-gh secret set VANTA_CRX_KEY --repo codeurdeter/ventaos < chrome.key
-# Sauvegarder ces deux clés dans un coffre sûr, hors du dossier Git.
-git add cosign.pub
-git status --short  # vérifier : cosign.pub oui, aucune clé privée
-git commit -m 'Configure image signature verification'
-git push origin main
+./install.sh
 ```
 
-La clé publique `cosign.pub` doit rester à la racine du dépôt. Les clés privées ne doivent pas être commitées. Les secrets ne sont utilisés que par le workflow de publication sur la branche principale. `VANTA_CRX_KEY` sert uniquement à signer le CRX sur le runner : seuls le CRX, la politique et l'identifiant publics entrent dans le contexte de build. L'identifiant reste stable si la clé est conservée. Les éventuels changements de l'extension doivent augmenter sa version dans `files/system/usr/share/vanta-tab-bridge-src/manifest.json`.
+If native packages are missing, the script adds Chrome and VS Code's vendor repositories and layers the missing RPMs in one rpm-ostree transaction. **Reboot and run the same command again** to apply the configuration. The installer fails if a required package is unavailable; do not install unofficial repositories at random to make it pass. Chrome and VS Code are installed from their official repositories locally, not redistributed in an image. Upstream package availability and the Chrome RPM's /opt integration still need testing on the target machine.
 
-Le push déclenche **Build VantaOS**. Dans l'onglet Packages GitHub, vérifie que le package `vantaos` est **public** et lié au dépôt (un nouveau package GHCR peut être privé même si le dépôt est public). Le workflow ISO utilise un accès anonyme ; si le premier essai échoue parce que le package est privé, passe-le en public, puis lance **Generate VantaOS ISO** à la main. Aucun jeton personnel de registre n'est requis.
+The second phase installs scripts into persistent /usr/local/bin, data into /usr/local/share, shared settings into /etc/vanta, a locally generated Chrome signing key into /var/lib/vantaos/chrome.key (root-only) and user configs into ~/.config. It enables Tailscale without signing in and installs the chosen Flatpaks. Log out and back into the existing Hyprland session after installation. No new login manager, boot configuration, kernel, OS registry or rebase is imposed. No signing secrets on GitHub are needed.
 
-## 2. Automatisation
+Options: `./install.sh --packages-only` to prepare packages only; `./install.sh --config-only` to reapply config without layering. Run as the intended desktop user with sudo access.
 
-Le workflow `preview.yml` permet de tester une vraie construction OCI avant de configurer les secrets. Il génère des clés jetables sur le runner, ne publie aucune image ni ISO et ne remplace jamais la clé publique du dépôt. La compilation de production reste conditionnée à la signature permanente. Tant que les deux secrets et la clé publique ne sont pas présents, le job de publication est marqué comme ignoré, et la génération ISO n'est pas déclenchée par un build ignoré. La signature keyless GitHub OIDC n'est pas utilisée pour les mises à jour : la politique native `sigstoreSigned` ne permet pas de vérifier directement le SAN URI du workflow avec le champ `subjectEmail`.
+## What is included
 
-- `.github/workflows/build.yml` : push sur main, reconstruction quotidienne à 07:30 UTC, déclenchement manuel. Vérifie le code, signe le CRX, construit et signe l'image avec BlueBuild, puis publie sur GHCR. Une construction échouée ne remplace pas l'image existante.
-- `.github/workflows/iso.yml` : après le premier build réussi (tant qu'aucune release ISO n'existe), le premier du mois, ou manuellement. Construit l'ISO avec le CLI BlueBuild, depuis l'image publiée, et dépose les fichiers dans **Releases**. La génération n'est pas un test de boot. L'image de départ est `:latest` ; le digest de référence est consigné au début du job, mais une publication concurrente pourrait le changer.
-- `.github/workflows/check.yml` : tests sans secrets pour les pull requests. Aucun code de PR n'est construit avec les secrets de publication.
-- Dependabot propose les mises à jour des actions. Les mises à jour Fedora/Wayblue suivent le tag `latest`, donc incluent les changements de version majeure. Un changement incompatible peut bloquer le build ; consulter les logs plutôt que désactiver les vérifications.
-
-Le runner GitHub public standard dispose de ressources limitées : le workflow libère du disque, mais la construction ou l'ISO peut dépasser l'espace, le temps ou les quotas disponibles. Dans ce cas utiliser un runner Linux plus grand (ou auto-hébergé). Aucun runner payant n'est sélectionné par défaut.
-
-## 3. Installer VantaOS
-
-Dans [GitHub > Releases](https://github.com/codeurdeter/ventaos/releases), prendre la dernière release ISO réussie. Si l'ISO a été découpée (limite GitHub de 2 Gio par fichier), télécharger **toutes** les parties, `SHA256SUMS` et le script de recomposition dans le même dossier.
-
-Windows : `powershell -NoProfile -File .\join-iso.ps1` (autoriser l'exécution locale de ce script inspecté si nécessaire). Linux : `bash join-iso.sh`. Le script vérifie le SHA-256 final. Pour une ISO non découpée, vérifier le SHA-256 avec `sha256sum -c SHA256SUMS` ou `Get-FileHash VantaOS.iso` sous Windows.
-
-Tester d'abord en VM UEFI. Écrire `VantaOS.iso` avec Fedora Media Writer ou Rufus (mode DD si proposé). Sauvegarder le disque cible. Démarrer en UEFI (F12 sur Latitude 5400), suivre Anaconda, créer un utilisateur et un mot de passe, choisir le clavier/fuseau horaire. Ne pas effacer un disque à conserver. Au premier écran SDDM, choisir **VantaOS** comme session. L'ancienne session Wayblue est conservée comme secours ; aucun autologin imposé. Les applications Flatpak sont installées au premier démarrage connecté, donc la clé ne contient pas nécessairement leurs données.
-
-Alternative si Fedora Atomic est déjà installé : suivre la procédure officielle de rebase BlueBuild. Vérifier l'image et le digest signés avec la clé `cosign.pub` du dépôt avant le premier rebase, puis utiliser le mode signé.
+- VantaBar (Quickshell/QML), Chrome bridge, browser navigation and tabs, app shortcuts, brightness, night mode, audio, battery, capture and recording.
+- Chrome native, VS Code native, Git, Podman rootless and Compose, Waydroid, Gamescope, Tailscale and rclone.
+- User Flatpaks: Godot, Blender, Kdenlive, OBS, GIMP, Krita, Audacity, Inkscape, Steam and Lutris.
+- The intended visible home directories are downloads, media, projects and drive. Automatic XDG user-directory creation is disabled for this user; existing files and folders are never deleted.
+- Projects stay local; no project sync. Configure Drive as follows:
 
 ```bash
-# depuis Fedora Atomic, avec cosign installé et la clé publique authentifiée
-cosign verify --key cosign.pub ghcr.io/codeurdeter/vantaos:latest
-sudo rpm-ostree rebase ostree-unverified-registry:ghcr.io/codeurdeter/vantaos:latest
-sudo reboot
-# Après redémarrage, la politique et la clé de l'image sont présentes.
-sudo rpm-ostree rebase ostree-image-signed:docker://ghcr.io/codeurdeter/vantaos:latest
-sudo reboot
-```
-
-Après installation ISO, vérifier `rpm-ostree status` et la source du déploiement. Si l'installateur n'a pas configuré le canal signé GHCR, effectuer le rebase signé comme ci-dessus. Ne pas maintenir une installation sur `localhost` ou un OCI archive local : aucun téléchargement futur ne serait possible.
-
-## 4. Utilisation et mises à jour
-
-Le système conserve les mécanismes automatiques de Wayblue quand présents (`ublue-update.timer` ou `bootc-fetch-apply-updates.timer`), sinon le build active `rpm-ostreed-automatic.timer` avec la politique `stage`. Les Flatpaks utilisateur sont actualisés quotidiennement via `vanta-flatpak-update.timer`. Les installations initiales sont gérées par le module `default-flatpaks`. Les nouvelles générations du système s'appliquent au redémarrage. Vérifier les timers avec `systemctl list-timers --all` et `systemctl --user list-timers --all`.
-
-Sur cette base Atomic, commandes de secours : `rpm-ostree status`, `sudo rpm-ostree upgrade`, `sudo rpm-ostree rollback` puis redémarrage. En cas d'image installée en mode bootc natif, utiliser `bootc status`, `sudo bootc upgrade`, `sudo bootc rollback`. Ne pas configurer les deux mécanismes de mise à jour simultanément. Conserver une génération fonctionnelle.
-
-Applications natives : Chrome, VS Code, Quickshell/VantaBar, Podman/Compose/Buildah/Skopeo, Waydroid, Gamescope, outils de capture, Tailscale, rclone, TLP et utilitaires système. Flathub : Godot, Blender, Kdenlive, OBS, GIMP, Krita, Audacity, Inkscape, Steam et Lutris. Les raccourcis VantaBar lancent les Flatpaks correspondants. Aucun Firefox, Chromium, LibreOffice ou Thunderbird ajouté ; les RPM correspondants sont explicitement retirés si présents. Les autres utilitaires fournis par Wayblue sont conservés pour ne pas casser la base. Les Flatpaks déjà installés par un utilisateur ne sont jamais supprimés automatiquement.
-
-Dossiers visibles créés par Vanta : `downloads`, `media`, `projects`, `drive`. Pas de Desktop ou dossiers XDG traditionnels créés ; les portails XDG restent disponibles. Aucun fichier existant supprimé. Les applications et Wayblue peuvent avoir leurs propres besoins de stockage. `projects` reste local, sans service de synchronisation.
-
-```bash
-rclone config # remote nommé google, type Drive
+rclone config # create remote google of type Google Drive
 systemctl --user start rclone-drive.service
 findmnt --mountpoint "$HOME/drive"
-podman info
-sudo tailscale up
-# Optionnel : opérateur Tailscale pour les commandes de VantaBar
-sudo tailscale set --operator="$USER"
 ```
 
-Ne pas écrire dans `drive` s'il n'est pas monté. SSH est désactivé par défaut pour une image publique ; activer uniquement après installation de ta clé publique (`~/.ssh/authorized_keys`) et vérification du pare-feu, `sudo systemctl enable --now sshd`. Le profil Dell TLP est conditionnel au matériel ; hibernation non activée sans swap disque et configuration resume vérifiés. Waydroid est initialisé explicitement avec `vanta-waydroid` ; les fonctionnalités binder/GAPPS/SELinux et le lancement Hearthstone via Lutris nécessitent un test réel.
+Do not write to drive if it is not mounted. The user Flatpak timer updates the selected user apps. Waydroid must be initialized separately using vanta-waydroid; binder/SELinux support depends on the upstream kernel. SSH, hibernation, firewall and display manager are not changed automatically. Power profile controls use the upstream daemon (powerprofilesctl or TLP if already present); the old Dell-specific TLP configuration is retained as reference but is not installed as an active system override. Hibernation is only available if the existing system supports it and its swap/resume configuration is correct.
 
-## 5. Validation et limites
+## Minimalism without breaking the base
 
-`./tools/verify.sh` contrôle la syntaxe Bash/JS, le test CRX/HTTP et les XML. Une version de Hyprland >=0.57 est exigée par l'API Lua existante ; si Wayblue n'en fournit pas, le build échoue au lieu d'ajouter un COPR concurrent. Vérifier l'interface Chrome, Quickshell, la connexion SDDM, la capture et le partage d'écran, l'audio, les Flatpaks, Waydroid, TLP et le démarrage de l'ISO dans une VM. Vérifier les profils de puissance sur le Dell et la compatibilité des RPM. Les tests de source ne prouvent pas qu'un système démarre.
+No Firefox, LibreOffice, Thunderbird or additional Chromium is installed by VantaOS. Existing apps supplied by Wayblue are not forcibly removed: removing base RPMs requires rpm-ostree overrides and can complicate upgrades. Remove unwanted existing user/system Flatpaks through your usual app manager if desired. All media creation apps above are intentional.
 
-La construction OCI/ISO et les mises à jour sur matériel n'ont pas encore été exécutées. Le dépôt ne fournit pas une ISO prête à flasher. Les logiciels natifs propriétaires restent soumis aux licences de leurs éditeurs : avant publication publique, vérifier les droits de redistribution ou déplacer leur installation vers un bootstrap local si nécessaire. Une maintenance occasionnelle reste nécessaire si une API, un dépôt ou une action GitHub change.
+## Updates and recovery
 
-Documentation : https://blue-build.org/how-to/setup/ ; https://blue-build.org/how-to/cosign/ ; https://blue-build.org/how-to/generate-iso/ ; https://github.com/wayblueorg/wayblue .
+Keep using the official upstream update mechanism. VantaOS does not alter it or publish its own OS updates. Native layered RPMs are resolved during upstream updates; incompatible layers can still block an upgrade. To update the Vanta configuration itself, inspect changes, run git pull and re-run ./install.sh. The upstream OS remains responsible for its kernel, graphics stack and security patches.
+
+Original user files overwritten by the installer are backed up under ~/.local/state/vantaos/original, and original system files replaced by Vanta are backed up under /var/lib/vantaos/original. To restore the old Hyprland configuration, log out to a TTY, restore the original ~/.config/hypr/hyprland.lua if backed up (or move the Vanta Lua file aside to use the original config), then log back in. Restore user-dirs files if desired and unmask xdg-user-dirs-update.service. To stop the Vanta services: systemctl --user disable --now rclone-drive.service vanta-flatpak-update.timer. No automatic deletion of user files or removal of packages is performed. rpm-ostree rollback only rolls back the OS deployment, not these persistent configs.
+
+The Chrome extension signing key is generated once on each machine; back it up securely if you want to preserve the same extension ID across reinstalls. Never publish it. The bridge's local CRX installation policy and hidden browser chrome must be tested on a real Wayland session.
+
+## Validation
+
+GitHub Actions runs source checks only: Bash syntax, JS syntax, CRX/HTTP bridge test and XML. No image, ISO, registry or signing pipeline. Live package installation, Wayland session startup and hardware-specific functionality have not yet been validated. Some original system configuration files are retained as reference, not automatically applied.

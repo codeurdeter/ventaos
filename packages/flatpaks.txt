@@ -1,0 +1,10 @@
+org.godotengine.Godot
+org.blender.Blender
+org.kde.kdenlive
+com.obsproject.Studio
+org.gimp.GIMP
+org.kde.krita
+org.audacityteam.Audacity
+org.inkscape.Inkscape
+com.valvesoftware.Steam
+net.lutris.Lutris

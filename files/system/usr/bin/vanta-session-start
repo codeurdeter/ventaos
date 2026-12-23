@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
 set -eu
+export PATH="/usr/local/bin:$PATH"
+vanta-home
 systemctl --user import-environment WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP
 dbus-update-activation-environment --systemd WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP
-systemctl --user start plasma-polkit-agent.service
+# The existing Wayblue session may already have an authentication agent.
+if ! pgrep -u "$UID" -f 'polkit.*authentication-agent|polkit-kde-authentication-agent' >/dev/null; then
+  systemctl --user start plasma-polkit-agent.service || true
+fi
 gnome-keyring-daemon --start --components=secrets >/dev/null 2>&1 || true
-hyprsunset &
+pgrep -u "$UID" -x hyprsunset >/dev/null || hyprsunset &
 vanta-bar &
 for ((i=0;i<100;i++)); do
   if curl -fsS --max-time 1 http://127.0.0.1:9999/health >/dev/null 2>&1; then

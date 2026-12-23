@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# Use the upstream power-profile provider; do not install competing daemons.
+case "${1:-}" in
+  get|list) ;;
+  set) case "${2:-}" in power-saver|balanced|performance) ;; *) exit 2;; esac ;;
+  *) exit 2;;
+esac
+if command -v powerprofilesctl >/dev/null && powerprofilesctl get >/dev/null 2>&1; then
+  exec powerprofilesctl "$@"
+elif command -v tlpctl >/dev/null; then
+  exec tlpctl "$@"
+else
+  echo 'No supported power profile provider.' >&2; exit 1
+fi

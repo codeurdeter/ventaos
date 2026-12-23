@@ -7,4 +7,3 @@ release/
 *.iso
 *.iso.part-*
 files/system/usr/share/vanta-tab-bridge/
-cosign.private
