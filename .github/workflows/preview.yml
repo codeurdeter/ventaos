@@ -55,7 +55,7 @@ jobs:
           VANTA_CRX_KEY="$(cat "$dir/chrome.key")" ./tools/sign-chrome.sh
       - name: Build preview locally (never push)
         if: steps.preview.outputs.enabled == 'true'
-        uses: blue-build/github-action@v1.11
+        uses: blue-build/github-action@v1.14
         with:
           recipe: recipe.yml
           skip_checkout: true

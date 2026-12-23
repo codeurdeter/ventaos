@@ -49,7 +49,7 @@ jobs:
           VANTA_CRX_KEY: ${{ secrets.VANTA_CRX_KEY }}
         run: ./tools/sign-chrome.sh
       - name: Build, sign and publish image
-        uses: blue-build/github-action@v1.11
+        uses: blue-build/github-action@v1.14
         with:
           recipe: recipe.yml
           skip_checkout: true
