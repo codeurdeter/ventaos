@@ -2,11 +2,8 @@
 set -euo pipefail
 # Do not install/replace the kernel, compositor, Mesa or codec stack from other repos.
 # Wayblue is the upstream authority for those packages.
-release=$(rpm -E %fedora)
+# Tailscale is available directly from Fedora; avoid a version-specific third-party repository.
 dnf -y install ca-certificates curl
-if ! rpm -q tailscale >/dev/null 2>&1; then
-  curl -fsSL "https://pkgs.tailscale.com/stable/fedora/${release}/tailscale.repo" -o /etc/yum.repos.d/tailscale.repo || curl -fsSL https://pkgs.tailscale.com/stable/fedora/tailscale.repo -o /etc/yum.repos.d/tailscale.repo
-fi
 # Remove specifically unwanted RPM apps only if present; never autoremove dependencies.
 mapfile -t unwanted < <(rpm -qa --qf '%{NAME}\n' | grep -E '^(firefox($|-)|chromium($|-)|libreoffice($|-)|thunderbird($|-)|abiword$|gnumeric$)' | sort -u || true)
 if ((${#unwanted[@]})); then dnf -y --setopt=clean_requirements_on_remove=False remove "${unwanted[@]}"; fi
@@ -20,7 +17,7 @@ dnf -y --setopt=install_weak_deps=False install \
  unzip zip rsync wget smartmontools nvme-cli usbutils pciutils evtest libinput-utils \
  libva-utils vulkan-tools git jq ripgrep btop python3 nodejs npm openssl podman \
  podman-compose buildah skopeo shadow-utils-subid gamescope mangohud gamemode waydroid \
- gnome-keyring polkit-gnome gh
+ gnome-keyring polkit-kde gh
 command -v ffmpeg >/dev/null || dnf -y install ffmpeg-free
 # TLP and PPD must not compete. Do not remove the desktop's dependencies silently.
 # Mask PPD only when TLP is enabled below.

@@ -2,7 +2,7 @@
 set -eu
 systemctl --user import-environment WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP
 dbus-update-activation-environment --systemd WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP
-/usr/libexec/polkit-gnome-authentication-agent-1 &
+systemctl --user start plasma-polkit-agent.service
 gnome-keyring-daemon --start --components=secrets >/dev/null 2>&1 || true
 hyprsunset &
 vanta-bar &
