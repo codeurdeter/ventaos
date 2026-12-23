@@ -37,6 +37,8 @@ Le push déclenche **Build VantaOS**. Dans l'onglet Packages GitHub, vérifie qu
 
 ## 2. Automatisation
 
+Le workflow `preview.yml` permet de tester une vraie construction OCI avant de configurer les secrets. Il génère des clés jetables sur le runner, ne publie aucune image ni ISO et ne remplace jamais la clé publique du dépôt. La compilation de production reste conditionnée à la signature permanente. La signature keyless GitHub OIDC n'est pas utilisée pour les mises à jour : la politique native `sigstoreSigned` ne permet pas de vérifier directement le SAN URI du workflow avec le champ `subjectEmail`.
+
 - `.github/workflows/build.yml` : push sur main, reconstruction quotidienne à 07:30 UTC, déclenchement manuel. Vérifie le code, signe le CRX, construit et signe l'image avec BlueBuild, puis publie sur GHCR. Une construction échouée ne remplace pas l'image existante.
 - `.github/workflows/iso.yml` : après le premier build réussi (tant qu'aucune release ISO n'existe), le premier du mois, ou manuellement. Construit l'ISO avec le CLI BlueBuild, depuis l'image publiée, et dépose les fichiers dans **Releases**. La génération n'est pas un test de boot. L'image de départ est `:latest` ; le digest de référence est consigné au début du job, mais une publication concurrente pourrait le changer.
 - `.github/workflows/check.yml` : tests sans secrets pour les pull requests. Aucun code de PR n'est construit avec les secrets de publication.
