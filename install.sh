@@ -16,12 +16,25 @@ if [[ ${1:-} != --config-only ]]; then
   sudo install -Dm644 files/system/etc/yum.repos.d/vscode.repo /etc/yum.repos.d/vscode.repo
   mapfile -t packages < <(grep -Ev '^([[:space:]]*#|[[:space:]]*$)' packages/native.txt)
   missing=()
-  for p in "${packages[@]}"; do rpm -q "$p" >/dev/null 2>&1 || missing+=("$p"); done
+  for p in "${packages[@]}"; do
+    case "$p" in
+      wget) command -v wget >/dev/null && continue ;;
+      nodejs) command -v node >/dev/null && continue ;;
+      npm) command -v npm >/dev/null && continue ;;
+    esac
+    rpm -q --whatprovides "$p" >/dev/null 2>&1 || missing+=("$p")
+  done
   if (( ${#missing[@]} )); then
     printf 'Missing native RPMs: %s\n' "${missing[*]}"
     sudo rpm-ostree install --idempotent "${missing[@]}"
-    echo 'Reboot to activate the pending deployment, then run ./install.sh again.'
-    exit 0
+    pending=$(rpm-ostree status --json | python3 -c 'import json,sys; print(any(d.get("staged") for d in json.load(sys.stdin)["deployments"]))')
+    if [[ "$pending" == True ]]; then
+      echo 'Reboot to activate the pending deployment, then run ./install.sh again.'
+      exit 0
+    fi
+    echo 'No staged deployment. Not requesting another reboot.'
+    echo 'Use the current repository: https://github.com/codeurdeter/vantaos' >&2
+    exit 1
   fi
 fi
 [[ ${1:-} != --packages-only ]] || exit 0
