@@ -126,15 +126,11 @@ Documentation : [Fedora — TuneD](https://fedoraproject.org/wiki/Changes/TunedA
 ~/
 ├── downloads/
 ├── media/
-│   ├── images/
-│   ├── music/
-│   ├── screenshots/
-│   └── videos/
 ├── projects/
 └── drive/
 ```
 
-Les répertoires XDG visibles classiques ne sont pas recréés automatiquement. Les fichiers existants ne sont jamais supprimés. `projects` reste entièrement local, sans synchronisation.
+Les photos, vidéos, musiques, captures d’écran et enregistrements sont enregistrés directement dans `media/`, sans sous-dossiers créés par VantaOS. Les répertoires XDG visibles classiques ne sont pas recréés automatiquement. Les fichiers existants ne sont jamais supprimés. `projects` reste entièrement local, sans synchronisation.
 
 Configurer Google Drive :
 

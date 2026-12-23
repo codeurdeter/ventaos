@@ -12,5 +12,7 @@ assert not list(Path('files/system').rglob('*projects-sync*'))
 assert not Path('.github/workflows/iso.yml').exists()
 assert not Path('.github/workflows/build.yml').exists()
 assert not Path('recipes/recipe.yml').exists()
+for path in ('files/system/etc/vanta/user-dirs.dirs', 'files/system/usr/bin/vanta-home', 'files/system/usr/bin/vanta-record', 'files/system/usr/bin/vanta-shot'):
+    assert '$HOME/media/' not in Path(path).read_text().replace('$HOME/media/Vanta-', '').replace('$HOME/media/$(date', ''), f'Unexpected media subdirectory: {path}'
 print('Source configuration checks: OK')
 PY

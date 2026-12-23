@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 config=${XDG_CONFIG_HOME:-$HOME/.config}
-mkdir -p "$config" "$HOME/downloads" "$HOME/media/images" "$HOME/media/videos" "$HOME/media/music" "$HOME/media/screenshots" "$HOME/projects" "$HOME/drive"
+mkdir -p "$config" "$HOME/downloads" "$HOME/media" "$HOME/projects" "$HOME/drive"
 # Keep a one-time copy of any pre-Vanta configuration. Never delete user data.
 for name in user-dirs.conf user-dirs.dirs; do
   if [[ -f "$config/$name" && ! -e "$config/$name.pre-vanta" ]]; then

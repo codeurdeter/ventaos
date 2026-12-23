@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-mkdir -p "$HOME/media/screenshots"
-f="$HOME/media/screenshots/$(date +%Y%m%d-%H%M%S-%N).png"
+mkdir -p "$HOME/media"
+f="$HOME/media/$(date +%Y%m%d-%H%M%S-%N).png"
 if [[ ${1:-area} == area ]]; then
   geometry=$(slurp) || exit 0
   grim -g "$geometry" "$f"
