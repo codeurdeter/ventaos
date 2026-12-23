@@ -41,7 +41,7 @@ class Bridge:
                         if not 0<n<=65536: return self.reply(413)
                         body=json.loads(self.rfile.read(n))
                         op=body.pop('op')
-                        if op not in {'activate_tab','close_tab','create_tab','navigate_active','go_back','go_forward','reload','focus_or_open_pinned'}: return self.reply(400)
+                        if op not in {'activate_tab','close_tab','create_tab','navigate_active','go_back','go_forward','reload','focus_or_open_pinned','focus_browser','new_pane','split_tab','merge_panes'}: return self.reply(400)
                         bridge.queue(op,**body)
                     except (ValueError,TypeError,KeyError,AttributeError): return self.reply(400)
                     return self.reply(200,b'{}')

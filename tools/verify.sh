@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 for f in install.sh files/system/usr/bin/* files/system/usr/libexec/vanta/* tools/*.sh; do bash -n "$f"; done
 node --check files/system/usr/share/vanta-tab-bridge-src/worker.js
+node --test tests/test_tiling.js
 python3 tests/test_bridge.py
 python3 - <<'PY'
 from pathlib import Path

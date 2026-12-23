@@ -14,6 +14,7 @@ ShellRoot {
     property int kelvin: 6500
     property var tabs: []
     property var windows: []
+    property int paneCount: new Set(tabs.map(t => t.windowId)).size
     property var status: ({})
     property string section: ""
     property string pendingPower: ""
@@ -32,9 +33,8 @@ ShellRoot {
         run(["hyprctl", "eval", 'hl.dispatch(' + call + '({window="address:' + address + '"}))'])
     }
     function focusChrome() {
-        const w = windows.find(isChrome)
-        if (w) windowAction("focus", w.address)
-        else run(["vanta-chrome"])
+        if (online && tabs.length) request("/ui/command", "POST", {op:"focus_browser"}, function(x) {})
+        else if (!windows.some(isChrome)) run(["vanta-chrome"])
     }
     function request(path, method, data, done) {
         const x = new XMLHttpRequest()
@@ -64,7 +64,8 @@ ShellRoot {
         address.focus = false
         const payload = Object.assign({op:op}, data || {})
         request("/ui/command", "POST", payload, function(x) { if (x.status !== 200) online = false })
-        focusChrome()
+        // Chrome focuses the correct target window after the asynchronous command.
+        if (!online && !windows.some(isChrome)) run(["vanta-chrome"])
     }
     function navigate(value) {
         let t = value.trim()
@@ -111,6 +112,8 @@ ShellRoot {
         target: "vanta"
         function toggle(): void { root.toggle() }
         function url(): void { root.focusAddress() }
+        function pane(): void { root.send("new_pane") }
+        function merge(): void { root.send("merge_panes") }
         function night(): void { root.night(root.kelvin === 6500 ? 3000 : 6500) }
     }
     component Chip: Button {
@@ -148,6 +151,12 @@ ShellRoot {
                 }
                 Chip { Layout.fillWidth: true; text: root.expanded ? "«" : "»"; onClicked: root.toggle() }
             }
+            RowLayout {
+                Layout.fillWidth: true
+                visible: root.expanded
+                Chip { Layout.fillWidth: true; text: "⊞ Nouveau panneau"; tip: "Ouvrir une nouvelle page en mosaïque"; onClicked: root.send("new_pane") }
+                Chip { Layout.preferredWidth: 30; text: "⊟"; enabled: root.paneCount > 1; tip: "Regrouper les onglets Chrome"; onClicked: root.send("merge_panes") }
+            }
             TextField {
                 id: address
                 visible: root.expanded
@@ -169,6 +178,14 @@ ShellRoot {
                     tip: modelData.name
                     selected: !!root.pinTab(modelData) && root.pinTab(modelData).active
                     onClicked: root.send("focus_or_open_pinned", {url:modelData.url, matches:modelData.matches})
+                    TapHandler {
+                        acceptedButtons: Qt.RightButton
+                        onTapped: {
+                            const tab = root.pinTab(modelData)
+                            if (tab) root.send("split_tab", {id:tab.id})
+                            else root.send("new_pane", {url:modelData.url})
+                        }
+                    }
                 }
             }
             ScrollView {
@@ -187,12 +204,14 @@ ShellRoot {
                             Layout.fillWidth: true; spacing: 2
                             Chip {
                                 Layout.fillWidth: true; Layout.minimumWidth: 0
-                                text: root.expanded ? (modelData.title || "Nouvel onglet") : (modelData.title || "?").slice(0,2)
+                                text: (modelData.paneActive ? "▪ " : "") + (root.expanded ? (modelData.title || "Nouvel onglet") : (modelData.title || "?").slice(0,2))
                                 tip: modelData.title || modelData.url || ""; selected: !!modelData.active
                                 opacity: modelData.discarded ? 0.55 : 1
                                 onClicked: root.send("activate_tab", {id:modelData.id})
                                 TapHandler { acceptedButtons: Qt.MiddleButton; onTapped: root.send("close_tab", {id:modelData.id}) }
+                                TapHandler { acceptedButtons: Qt.RightButton; onTapped: root.send("split_tab", {id:modelData.id}) }
                             }
+                            Chip { visible: root.expanded; Layout.preferredWidth: 26; text: "▥"; tip: "Afficher cet onglet dans un panneau séparé"; onClicked: root.send("split_tab", {id:modelData.id}) }
                             Chip { visible: root.expanded; Layout.preferredWidth: 26; text: "×"; onClicked: root.send("close_tab", {id:modelData.id}) }
                         }
                     }

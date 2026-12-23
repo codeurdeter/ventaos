@@ -145,6 +145,11 @@ Ne pas écrire dans drive si le montage n'est pas actif. Les identifiants rclone
 
 ## Utilisation
 
+### Onglets en mosaïque (expérimental)
+
+VantaBar liste les onglets de toutes les fenêtres Chrome normales. Un clic sélectionne la page et sa fenêtre ; la barre d'adresse et les commandes arrière/avant/recharger ciblent la dernière fenêtre Chrome active. Le bouton `+` ouvre un onglet classique, `⊞` un nouveau panneau, `▥` (ou clic droit sur un onglet) détache un onglet existant sans rouvrir son URL, et `⊟` regroupe les fenêtres Chrome dans la dernière fenêtre active. Les panneaux sont des fenêtres natives, assemblées par le layout Dwindle de Hyprland, sans iframe ni nouveau moteur web. Les fenêtres d'autres applications peuvent partager la mosaïque. Le mode plein écran client `0 2` de Hyprland vise à masquer l'interface Chrome sans prendre la surface réservée par VantaBar. `Super+T` crée un panneau ; `Super+Maj+T` regroupe les onglets ; `Super+flèches` déplace le focus et `Super+Maj+flèches` déplace les fenêtres. `Super+F` maximise dans la zone de travail. Le comportement réel de Chrome/Wayland, les limites de redimensionnement et la fluidité restent à tester sur Wayblue. Le regroupement concerne toutes les fenêtres Chrome normales, y compris celles d'autres workspaces.
+
+
 VantaBar gère les onglets Chrome, les raccourcis d'applications, la luminosité, la température de couleur, l'audio, les profils d'énergie et les captures.
 
 | Raccourci | Action |
@@ -153,7 +158,7 @@ VantaBar gère les onglets Chrome, les raccourcis d'applications, la luminosité
 | Super + L | Adresse/recherche |
 | Super + N | Éclairage nocturne |
 | Super + Entrée | Terminal |
-| Super + F | Plein écran |
+| Super + F | Maximiser dans la zone de travail |
 | Impr. écran | Capture de zone |
 
 Waydroid nécessite une initialisation séparée via `vanta-waydroid` et un noyau compatible. Tailscale est activé mais nécessite une connexion. SSH, hibernation, pare-feu et gestionnaire de connexion restent sous le contrôle du système amont.

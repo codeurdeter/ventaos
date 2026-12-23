@@ -1,38 +1,102 @@
 const base = 'http://127.0.0.1:9999';
-let mainId, busy = false, running = false;
-async function mainWindow() {
-  let windows = await chrome.windows.getAll({windowTypes:['normal']});
-  let win = windows.find(w=>w.id===mainId) || windows.find(w=>w.focused) || windows[0];
-  mainId = win?.id; return win;
+let lastWindowId, busy = false, running = false, dirty = false;
+async function browserWindows() {
+  const wins = await chrome.windows.getAll({windowTypes:['normal'],populate:true});
+  const focused = wins.find(w=>w.focused);
+  if(focused) lastWindowId=focused.id;
+  else if(!wins.some(w=>w.id===lastWindowId)) lastWindowId=wins[0]?.id;
+  return wins;
 }
 async function send(path, data) {
   const r = await fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json','X-Vanta-Bridge':chrome.runtime.id},body:JSON.stringify(data),cache:'no-store'});
-  if (!r.ok) throw Error(`bridge ${r.status}`); return r.json();
+  if (!r.ok) throw Error('bridge '+r.status); return r.json();
 }
 async function state() {
-  let w=await mainWindow(); if (!w) return [];
-  return (await chrome.tabs.query({windowId:w.id})).map(({id,title,url,favIconUrl,active,audible,discarded,index})=>({id,title,url,favIconUrl,active,audible,discarded,index}));
+  const wins=await browserWindows();
+  return wins.flatMap(w=>(w.tabs||[]).map(({id,title,url,favIconUrl,active,audible,discarded,index})=>({
+    id,title,url,favIconUrl,active:active&&w.id===lastWindowId,paneActive:active,
+    windowId:w.id,audible,discarded,index
+  })));
+}
+async function focus(id) {
+  await chrome.windows.update(id,{focused:true});
+  lastWindowId=id;
+}
+async function activate(tab) {
+  await chrome.tabs.update(tab.id,{active:true});
+  await focus(tab.windowId);
 }
 async function execute(c) {
-  let w=await mainWindow(); if(!w) return;
-  let tabs=await state(), active=tabs.find(t=>t.active), selected=tabs.find(t=>t.id===c.id);
-  const focus=()=>chrome.windows.update(w.id,{focused:true});
+  const wins=await browserWindows(), w=wins.find(w=>w.id===lastWindowId);
+  const tabs=wins.flatMap(w=>w.tabs||[]), active=w?.tabs?.find(t=>t.active), selected=tabs.find(t=>t.id===c.id);
+  if(c.op==='new_pane' || (!w && ['create_tab','focus_browser','focus_or_open_pinned'].includes(c.op))) {
+    const created=await chrome.windows.create({url:c.url||'chrome://newtab/',type:'normal',focused:true});
+    lastWindowId=created.id; return;
+  }
+  if(!w) return;
   switch(c.op) {
-    case 'activate_tab': if(selected){await chrome.tabs.update(c.id,{active:true}); await focus();} break;
-    case 'close_tab': if(selected && tabs.length>1) await chrome.tabs.remove(c.id); else if(selected) await chrome.tabs.update(c.id,{url:'chrome://newtab/'}); break;
-    case 'create_tab': await chrome.tabs.create({windowId:w.id,url:c.url||'chrome://newtab/'}); await focus(); break;
-    case 'navigate_active': if(active) await chrome.tabs.update(active.id,{url:c.url}); await focus(); break;
-    case 'go_back': if(active) await chrome.tabs.goBack(active.id); await focus(); break;
-    case 'go_forward': if(active) await chrome.tabs.goForward(active.id); await focus(); break;
-    case 'reload': if(active) await chrome.tabs.reload(active.id); await focus(); break;
+    case 'focus_browser': await focus(w.id); break;
+    case 'activate_tab': if(selected) await activate(selected); break;
+    case 'close_tab':
+      if(selected && tabs.length>1) await chrome.tabs.remove(selected.id);
+      else if(selected) await chrome.tabs.update(selected.id,{url:'chrome://newtab/'});
+      break;
+    case 'create_tab': await chrome.tabs.create({windowId:w.id,url:c.url||'chrome://newtab/'}); await focus(w.id); break;
+    case 'split_tab': {
+      if(!selected) break;
+      const source=wins.find(win=>win.id===selected.windowId);
+      if(source.tabs.length===1) { await activate(selected); break; }
+      // Move the existing tab instead of loading its URL again. Hyprland tiles the new native window.
+      const pane=await chrome.windows.create({tabId:selected.id,type:'normal',focused:true});
+      lastWindowId=pane.id; break;
+    }
+    case 'merge_panes': {
+      // Merge into the focused Chrome window; preserve tab identity and pinned state.
+      for(const win of wins) {
+        if(win.id===w.id) continue;
+        for(const t of win.tabs||[]) {
+          const moved=await chrome.tabs.move(t.id,{windowId:w.id,index:-1});
+          if(t.pinned && !moved.pinned) await chrome.tabs.update(t.id,{pinned:true});
+        }
+      }
+      if(active) await chrome.tabs.update(active.id,{active:true});
+      await focus(w.id); break;
+    }
+    case 'navigate_active': if(active) await chrome.tabs.update(active.id,{url:c.url}); await focus(w.id); break;
+    case 'go_back': if(active) await chrome.tabs.goBack(active.id); await focus(w.id); break;
+    case 'go_forward': if(active) await chrome.tabs.goForward(active.id); await focus(w.id); break;
+    case 'reload': if(active) await chrome.tabs.reload(active.id); await focus(w.id); break;
     case 'focus_or_open_pinned': {
-      let t=tabs.find(t=>{try {let u=new URL(t.url);return c.matches.some(([host,p])=>u.hostname===host && u.pathname.startsWith(p));}catch{return false;}});
-      if(t) await chrome.tabs.update(t.id,{active:true}); else await chrome.tabs.create({windowId:w.id,url:c.url}); await focus(); break;
+      const t=tabs.find(t=>{try {const u=new URL(t.url);return c.matches.some(([host,p])=>u.hostname===host && u.pathname.startsWith(p));}catch{return false;}});
+      if(t) await activate(t);
+      else {await chrome.tabs.create({windowId:w.id,url:c.url}); await focus(w.id);}
+      break;
     }
   }
 }
-async function publish(){if(busy)return; busy=true;try{await send('/state',await state());}catch{}finally{busy=false;}}
-for(const event of ['onCreated','onUpdated','onRemoved','onActivated','onMoved']) chrome.tabs[event].addListener(publish);
-async function loop(){if(running)return;running=true;try{while(true){try{let {commands}=await send('/poll',{});for(let c of commands){try{await execute(c);}catch(e){console.warn(e);}} await publish();}catch{await new Promise(r=>setTimeout(r,1500));}}}finally{running=false;}}
-chrome.alarms.create('vanta',{periodInMinutes:0.5});
-chrome.alarms.onAlarm.addListener(loop); chrome.runtime.onStartup.addListener(loop); chrome.runtime.onInstalled.addListener(loop); loop();
+async function publish() {
+  dirty=true;
+  if(busy) return;
+  busy=true;
+  try {while(dirty) {dirty=false; await send('/state',await state());}}
+  catch {} finally {busy=false;}
+}
+async function loop() {
+  if(running) return;
+  running=true;
+  try {while(true) {
+    try {
+      const {commands}=await send('/poll',{});
+      for(const c of commands) {try {await execute(c);} catch(e) {console.warn(e);}}
+      await publish();
+    } catch {await new Promise(r=>setTimeout(r,1500));}
+  }} finally {running=false;}
+}
+if(typeof module!=='undefined' && module.exports) {
+  module.exports={execute,state};
+} else {
+  for(const event of ['onCreated','onUpdated','onRemoved','onActivated','onMoved','onAttached','onDetached']) chrome.tabs[event].addListener(publish);
+  for(const event of ['onCreated','onRemoved','onFocusChanged']) chrome.windows[event].addListener(publish);
+  chrome.alarms.create('vanta',{periodInMinutes:0.5});
+  chrome.alarms.onAlarm.addListener(loop); chrome.runtime.onStartup.addListener(loop); chrome.runtime.onInstalled.addListener(loop); loop();
+}
