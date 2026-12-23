@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+fail() { printf '%s\n' "$*" >&2; notify-send -u critical 'Hibernation refusée' "$*" || true; exit 1; }
+grep -qw disk /sys/power/state || fail 'Le noyau ne propose pas la mise en veille sur disque.'
+answer=$(busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager CanHibernate) || fail 'Impossible de consulter logind.'
+[[ "$answer" == 's "yes"' || "$answer" == 's "challenge"' ]] || fail "logind: $answer"
+# Conservative check, not a guarantee of successful resume.
+mem=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)
+free=$(awk 'NR>1 && $1 !~ /zram/ {s+=$3-$4} END {print s+0}' /proc/swaps)
+(( free >= mem )) || fail 'Swap persistant libre inférieur à la RAM. Fermer des applications ou vérifier le swap.'
+systemctl hibernate || fail 'systemctl hibernate a échoué. Consulter journalctl -b.'

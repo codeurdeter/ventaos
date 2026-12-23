@@ -1,0 +1,10 @@
+[Unit]
+Description=Vanta default firewall zone
+After=firewalld.service
+Requires=firewalld.service
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/firewall-cmd --set-default-zone=vanta-lan
+RemainAfterExit=yes
+[Install]
+WantedBy=multi-user.target

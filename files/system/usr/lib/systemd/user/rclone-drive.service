@@ -1,0 +1,11 @@
+[Unit]
+Description=Google Drive at ~/drive
+ConditionPathExists=%h/.config/rclone/rclone.conf
+[Service]
+ExecStartPre=/usr/bin/mkdir -p %h/drive
+ExecStart=/usr/bin/rclone mount google: %h/drive --vfs-cache-mode full
+ExecStop=/usr/bin/fusermount3 -u %h/drive
+Restart=on-failure
+RestartSec=20
+[Install]
+WantedBy=default.target

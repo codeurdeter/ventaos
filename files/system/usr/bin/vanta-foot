@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+address=$(hyprctl -j clients | jq -r '[.[] | select(.class == "foot")][0].address // empty')
+if [[ $address =~ ^0x[0-9a-fA-F]+$ ]]; then
+  hyprctl eval "hl.dispatch(hl.dsp.focus({window=\"address:$address\"}))"
+else
+  exec foot
+fi

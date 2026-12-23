@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -eu
+systemctl --user import-environment WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP
+dbus-update-activation-environment --systemd WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP
+/usr/libexec/polkit-gnome-authentication-agent-1 &
+gnome-keyring-daemon --start --components=secrets >/dev/null 2>&1 || true
+hyprsunset &
+vanta-bar &
+for ((i=0;i<100;i++)); do
+  if curl -fsS --max-time 1 http://127.0.0.1:9999/health >/dev/null 2>&1; then
+    exec vanta-chrome
+  fi
+  sleep .2
+done
+printf 'VantaBar bridge failed to start; Chrome not launched.\n' >&2
+exit 1

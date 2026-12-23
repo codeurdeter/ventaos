@@ -1,0 +1,5 @@
+#!/bin/bash
+if ! test -f /var/lib/waydroid/waydroid.cfg; then
+  exec foot sh -c 'sudo waydroid init -s GAPPS && sudo systemctl enable --now waydroid-container && waydroid show-full-ui; read -r _'
+fi
+exec waydroid show-full-ui

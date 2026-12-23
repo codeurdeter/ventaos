@@ -1,0 +1,5 @@
+[Unit]
+Description=Update VantaOS user Flatpaks
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/flatpak update --user --noninteractive -y

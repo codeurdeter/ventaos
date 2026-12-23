@@ -1,0 +1,3 @@
+#!/bin/bash
+export VANTA_BRIDGE_ROOT=/usr/share/vanta-tab-bridge
+exec python3 /usr/share/vanta-bar/bridge.py "$@"

@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.key
+*.pem
+output/
+release/
+*.iso
+*.iso.part-*
+files/system/usr/share/vanta-tab-bridge/
+cosign.private

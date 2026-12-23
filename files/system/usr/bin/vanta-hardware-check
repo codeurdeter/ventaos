@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -u
+printf '\n=== Board / kernel ===\n'
+cat /sys/class/dmi/id/board_name 2>/dev/null || true
+uname -r
+printf '\n=== USB / Bluetooth ===\n'
+lsusb
+bluetoothctl show || true
+bluetoothctl devices || true
+printf '\n=== Controllers ===\n'
+ls -l /dev/input/js* /dev/uinput 2>/dev/null || true
+lsmod | grep -E 'xpad|xone|hid_playstation|hid_sony|hid_nintendo|joydev|uinput' || true
+printf '\n=== VA-API / Vulkan ===\n'
+vainfo || true
+vulkaninfo --summary || true
+printf '\n=== Codecs (decoders) ===\n'
+ffmpeg -hide_banner -decoders 2>/dev/null | grep -E 'h264|hevc|vp8|vp9|av1|aac|opus|flac|mp3|vorbis|ac3' || true
+printf '\n=== Codecs (encoders) ===\n'
+ffmpeg -hide_banner -encoders 2>/dev/null | grep -E 'libx264|libx265|h264_vaapi|hevc_vaapi|libaom|libsvtav1|aac|opus' || true
+printf '\n=== GStreamer ===\n'
+for codec in avdec_h264 avdec_hevc avdec_aac avdec_av1 opusdec; do
+  if gst-inspect-1.0 "$codec" >/dev/null 2>&1; then printf '%s: OK\n' "$codec"; else printf '%s: not available\n' "$codec"; fi
+done
+printf '\nFor a real controller test, run evtest and select the controller, then Steam > Settings > Controller.\n'

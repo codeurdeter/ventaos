@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -eu
+args=(--ozone-platform=wayland --password-store=gnome-libsecret)
+if [[ $(cat /sys/class/dmi/id/board_name 2>/dev/null || true) == *0PD9KD* ]]; then
+  export LIBVA_DRIVER_NAME=iHD MESA_SHADER_CACHE_MAX_SIZE=4G
+  args+=(--enable-features=UseOzonePlatform,AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,VaapiIgnoreDriverChecks --enable-gpu-rasterization --enable-zero-copy)
+else
+  args+=(--enable-features=UseOzonePlatform)
+fi
+curl -fsS --max-time 2 http://127.0.0.1:9999/health >/dev/null
+exec google-chrome-stable "${args[@]}" "$@"

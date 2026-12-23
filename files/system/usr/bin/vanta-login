@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -eu
+export XDG_CURRENT_DESKTOP=Hyprland XDG_SESSION_TYPE=wayland
+vanta-home
+if [[ $(cat /sys/class/dmi/id/board_name 2>/dev/null || true) == *0PD9KD* ]]; then
+  export LIBVA_DRIVER_NAME=iHD MESA_SHADER_CACHE_MAX_SIZE=4G
+fi
+mkdir -p "$HOME/.config/foot" "$HOME/.var/app/net.lutris.Lutris/config/lutris/runners"
+
+[[ -e $HOME/.config/foot/foot.ini ]] || cp /etc/vanta/foot.ini "$HOME/.config/foot/foot.ini"
+[[ -e $HOME/.tmux.conf ]] || cp /etc/vanta/tmux.conf "$HOME/.tmux.conf"
+[[ -e $HOME/.var/app/net.lutris.Lutris/config/lutris/runners/wine.yml ]] || cp /etc/vanta/wine.yml "$HOME/.var/app/net.lutris.Lutris/config/lutris/runners/wine.yml"
+for gtk in gtk-3.0 gtk-4.0; do
+  mkdir -p "$HOME/.config/$gtk"
+  if [[ ! -e $HOME/.config/$gtk/settings.ini ]]; then
+    cp /etc/vanta/gtk-settings.ini "$HOME/.config/$gtk/settings.ini"
+  fi
+done
+exec Hyprland -c /etc/vanta/hyprland.lua

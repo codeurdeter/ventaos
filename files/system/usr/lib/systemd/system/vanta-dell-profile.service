@@ -1,0 +1,8 @@
+[Unit]
+Description=Vanta Dell power settings
+Before=tlp.service
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/vanta/dell-profile
+[Install]
+WantedBy=multi-user.target

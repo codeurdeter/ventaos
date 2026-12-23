@@ -1,0 +1,2 @@
+#!/bin/bash
+exec vanta-app-godot4 "$@"

@@ -1,0 +1,8 @@
+#!/bin/bash
+set -eu
+qs=$(command -v qs || command -v quickshell)
+case "${1:-}" in
+  toggle|url|night) exec "$qs" -p /usr/share/vanta-bar/shell.qml ipc call vanta "$1";;
+  '') export VANTA_UI_TOKEN=$(python3 -c 'import secrets; print(secrets.token_hex(32))'); exec "$qs" -p /usr/share/vanta-bar/shell.qml;;
+  *) exit 2;;
+esac

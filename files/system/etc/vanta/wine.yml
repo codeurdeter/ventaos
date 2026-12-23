@@ -1,0 +1,12 @@
+wine:
+  dxvk: true
+  vkd3d: false
+  battleye: false
+  eac: false
+  fsync: true
+  esync: true
+system:
+  gamemode: true
+  env:
+    DXVK_STATE_CACHE: "1"
+    WINE_SIMULATE_WRITECOPY: "1"

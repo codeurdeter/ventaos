@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+class=$(hyprctl -j activewindow | jq -r '.class // empty')
+case "$class" in google-chrome*) exit 0;; esac
+hyprctl eval 'hl.dispatch(hl.dsp.window.close({}))'

@@ -1,0 +1,43 @@
+name: Build VantaOS
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  schedule:
+    - cron: '30 7 * * *'
+  workflow_dispatch:
+concurrency:
+  group: vantaos-image
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test VantaOS source
+        run: ./tools/verify.sh
+      - name: Require signing setup
+        env:
+          SIGNING_SECRET: ${{ secrets.SIGNING_SECRET }}
+        run: |
+          test -s cosign.pub || { echo 'Follow README signing setup'; exit 1; }
+          test -n "$SIGNING_SECRET" || { echo 'Missing SIGNING_SECRET'; exit 1; }
+      - name: Sign Chrome extension with persistent key
+        env:
+          VANTA_CRX_KEY: ${{ secrets.VANTA_CRX_KEY }}
+        run: ./tools/sign-chrome.sh
+      - name: Build, sign and publish image
+        uses: blue-build/github-action@v1.11
+        with:
+          recipe: recipe.yml
+          skip_checkout: true
+          cosign_private_key: ${{ secrets.SIGNING_SECRET }}
+          registry_token: ${{ github.token }}
+          maximize_build_space: true

@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+mkdir -p "$HOME/media/videos"
+args=(-a -f "$HOME/media/videos/Vanta-$(date +%Y%m%d-%H%M%S).mp4")
+if [[ $(cat /sys/class/dmi/id/board_name 2>/dev/null || true) == 0PD9KD && -e /dev/dri/renderD128 ]]; then
+  args+=(-c h264_vaapi -d /dev/dri/renderD128)
+fi
+exec wf-recorder "${args[@]}"

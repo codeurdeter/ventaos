@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+mkdir -p "$HOME/media/screenshots"
+f="$HOME/media/screenshots/$(date +%Y%m%d-%H%M%S-%N).png"
+if [[ ${1:-area} == area ]]; then
+  geometry=$(slurp) || exit 0
+  grim -g "$geometry" "$f"
+else
+  grim "$f"
+fi
+wl-copy --type image/png < "$f"

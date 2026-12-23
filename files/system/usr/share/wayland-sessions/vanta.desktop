@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=VantaOS
+Comment=VantaBar and Hyprland
+Exec=/usr/bin/vanta-login
+Type=Application
+DesktopNames=Hyprland
