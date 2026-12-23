@@ -6,6 +6,12 @@ Une image Fedora Atomic personnalisée, dérivée de `ghcr.io/wayblueorg/hyprlan
 
 Les sources sont publiées sur [codeurdeter/ventaos](https://github.com/codeurdeter/ventaos), branche `main`. L'image OCI prévue est `ghcr.io/codeurdeter/vantaos:latest`. Avant la première construction publiable, il faut créer deux clés de signature et configurer leurs secrets. Ne jamais mettre une clé privée dans le dépôt. Choisis une licence pour ton code original avant distribution ; les logiciels tiers gardent leurs propres licences. Vérifie également les conditions de redistribution de Chrome/VS Code, qui ne sont pas entièrement libres, avant de distribuer une image publique qui les contient.
 
+### Configuration automatique (recommandée)
+
+Avec GitHub CLI (`gh`), cosign, OpenSSL et Bash installés, exécuter `bash tools/setup-signing.sh` depuis ce dépôt. Le script crée les clés hors du dépôt, ajoute les secrets via GitHub CLI et publie uniquement `cosign.pub`. Il refuse de remplacer les secrets existants et conserve les clés locales dans `~/.config/vantaos-signing` (à sauvegarder dans un coffre sûr). La publication de la clé publique déclenche la construction. En cas de configuration partielle, restaurer les clés originales avant de relancer. Sous Windows, utiliser Git Bash.
+
+### Configuration manuelle (alternative)
+
 Pré-requis sur la machine de configuration : Git, GitHub CLI (`gh`), cosign et OpenSSL. Sous Windows, Git Bash avec ces outils convient.
 
 ```bash
