@@ -10,6 +10,7 @@ on:
 permissions:
   contents: write
   packages: read
+  actions: read
 concurrency:
   group: vantaos-iso
   cancel-in-progress: false
@@ -28,7 +29,20 @@ jobs:
         id: decision
         env:
           EVENT: ${{ github.event_name }}
+          BUILD_RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
+          if [[ ! -s cosign.pub ]]; then
+            echo 'build=false' >> "$GITHUB_OUTPUT"
+            echo '::notice::ISO skipped until production signing is configured.'
+            exit 0
+          fi
+          if [[ "$EVENT" == workflow_run ]]; then
+            if ! gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN_ID/jobs" --jq '.jobs[] | select(.name == "build" and .conclusion == "success") | .id' | grep -q '[0-9]'; then
+              echo 'build=false' >> "$GITHUB_OUTPUT"
+              echo '::notice::ISO skipped because no production image was built.'
+              exit 0
+            fi
+          fi
           if [[ "$EVENT" == workflow_run ]] && gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '.[].tagName' | grep -q '^iso-'; then
             echo 'build=false' >> "$GITHUB_OUTPUT"
           else
